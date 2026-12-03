@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Datacenter Raid Mockup</title>
+<style>
+  :root { --line:#1c2a22; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:var(--font-mono, ui-monospace,Menlo,Consolas,monospace); }
+  header { padding:4px 0 12px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0; letter-spacing:.05em; }
+  header p { margin:0; font-size:12px; opacity:.7; flex:1 1 300px; }
+  button { background:transparent; color:inherit; border:1px solid var(--border,#23452f); border-radius:4px; padding:6px 10px; font:inherit; font-size:12px; cursor:pointer; }
+  button:hover { opacity:.8; }
+  .stage { display:flex; gap:20px; padding:0 0 8px; align-items:flex-start; flex-wrap:wrap; }
+  .col { display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .col.main { flex:1 1 640px; min-width:0; }
+  .col { margin:0 auto; }
+  .label { font-size:11px; opacity:.65; text-transform:uppercase; letter-spacing:.12em; }
+  .screen { background:#000; border:1px solid var(--line); border-radius:6px; position:relative; overflow:hidden; }
+  .phone { width:min(290px,100%); border:2px solid #2a3a32; border-radius:30px; padding:22px 10px 26px; background:#000; position:relative; }
+  .phone::before { content:""; position:absolute; top:8px; left:50%; width:60px; height:5px; margin-left:-30px; border-radius:3px; background:#1d2a23; }
+  canvas { display:block; width:100%; filter:drop-shadow(0 0 3px rgba(57,255,136,.25)); }
+  .scan::after { content:""; position:absolute; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(to bottom, rgba(255,255,255,.03) 0 1px, transparent 1px 3px); }
+</style>
+</head>
+<body>
+<header>
+  <h1>&gt;_ OMNIMIND RAID: animated mockup</h1>
+  <p>Autoplay mockup, not the real game. Players join through the QR lobby, then break the firewall, overheat the cooling towers and destroy the AI core. It loops.</p>
+  <button id="pause">Pause</button>
+  <button id="restart">Restart</button>
+</header>
+<div class="stage">
+  <div class="col main">
+    <span class="label">Big screen (projector)</span>
+    <div class="screen scan"><canvas id="main"></canvas></div>
+  </div>
+  <div class="col">
+    <span class="label">ANA's phone (controller)</span>
+    <div class="phone scan"><canvas id="phone"></canvas></div>
+  </div>
+</div>
+<script>
+const C = { grey:'#6f7f77', dim:'#2c3d33', green:'#39ff88', red:'#ff4d6d', purple:'#b388ff', amber:'#ffb347',
+  cyan:'#4fc3f7', white:'#f4fff8', heat:'#ff7043', steel:'#8fa6b2', black:'#000' };
+const BOX = { single:'┌┐└┘─│', double:'╔╗╚╝═║', heavy:'┏┓┗┛━┃', round:'╭╮╰╯─│' };
+const rnd = (a=1,b) => b===undefined ? Math.random()*a : a+Math.random()*(b-a);
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const clamp01 = f => Math.max(0, Math.min(1, f));
+const bar = (n,f,on='█',off='░') => { const k = Math.round(n*clamp01(f)); return on.repeat(k)+off.repeat(n-k); };
+const hash = x => { const s = Math.sin(x*12.9898)*43758.5453; return s - Math.floor(s); };
+const pct = f => String(Math.round(clamp01(f)*100)).padStart(3,' ')+'%';
+
+class Grid {
+  constructor(cols, rows, canvas) {
+    Object.assign(this, { cols, rows, canvas, ctx: canvas.getContext('2d') });
+    const n = cols*rows; this.ch = new Array(n); this.fg = new Array(n); this.bg = new Array(n);
+    this.clear(); this.fit();
+    new ResizeObserver(() => { this.fit(); window.redraw?.(); }).observe(canvas.parentElement);
+  }
+  clear() { this.ch.fill(' '); this.fg.fill(C.grey); this.bg.fill(null); }
+  put(x, y, c, fg, bg) {
+    x = Math.round(x); y = Math.round(y);
+    if (x<0 || y<0 || x>=this.cols || y>=this.rows) return;
+    const i = y*this.cols+x; this.ch[i] = c; if (fg) this.fg[i] = fg; if (bg !== undefined) this.bg[i] = bg;
+  }
+  get(x, y) { return this.ch[y*this.cols+x]; }
+  text(x, y, s, fg, bg) { let i = 0; for (const c of s) { this.put(x+i, y, c, fg, bg); i++; } }
+  center(y, s, fg, bg, cx) { const L = [...s].length; this.text((cx ?? this.cols/2) - Math.floor(L/2), y, s, fg, bg); }
+  fill(x, y, w, h, bg) { for (let j=0;j<h;j++) for (let i=0;i<w;i++) this.put(x+i, y+j, ' ', C.grey, bg); }
+  box(x, y, w, h, fg, st='single') {
+    const S = BOX[st];
+    for (let i=1;i<w-1;i++) { this.put(x+i,y,S[4],fg); this.put(x+i,y+h-1,S[4],fg); }
+    for (let j=1;j<h-1;j++) { this.put(x,y+j,S[5],fg); this.put(x+w-1,y+j,S[5],fg); }
+    this.put(x,y,S[0],fg); this.put(x+w-1,y,S[1],fg); this.put(x,y+h-1,S[2],fg); this.put(x+w-1,y+h-1,S[3],fg);
+  }
+  fit() {
+    const w = this.canvas.parentElement.clientWidth - (this.canvas.parentElement.classList.contains('phone') ? 24 : 0);
+    const dpr = window.devicePixelRatio || 1;
+    this.cw = w / this.cols; this.chh = this.cw * 1.85;
+    this.canvas.style.height = (this.chh*this.rows) + 'px';
+    this.canvas.width = Math.round(w*dpr); this.canvas.height = Math.round(this.chh*this.rows*dpr);
+    this.ctx.setTransform(dpr,0,0,dpr,0,0);
+    const fs = Math.min(this.chh*0.8, this.cw*1.62);
+    this.font = `${fs.toFixed(1)}px ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace`;
+  }
+  draw(sx=0, sy=0) {
+    const c = this.ctx, cw = this.cw, ch = this.chh;
+    c.fillStyle = '#020405'; c.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    c.save(); c.translate(sx, sy); c.font = this.font; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (let y=0;y<this.rows;y++) for (let x=0;x<this.cols;x++) {
+      const i = y*this.cols+x, b = this.bg[i], k = this.ch[i];
+      if (b) { c.fillStyle = b; c.fillRect(x*cw, y*ch, cw+0.6, ch+0.6); }
+      if (k !== ' ') { c.fillStyle = this.fg[i]; c.fillText(k, (x+0.5)*cw, (y+0.55)*ch); }
+    }
+    c.restore();
+  }
+}
+
+const COLS = 100, ROWS = 42;
+const G = new Grid(COLS, ROWS, document.getElementById('main'));
+const P = new Grid(26, 37, document.getElementById('phone'));
+
+const PLAYERS = [
+  { name:'ANA',   color:'#4fc3f7', x:12 },
+  { name:'BUDI',  color:'#ffd54f', x:31 },
+  { name:'MARIO', color:'#81c784', x:50 },
+  { name:'DEWI',  color:'#f48fb1', x:69 },
+  { name:'RINA',  color:'#ff8a65', x:88 },
+];
+const QUOTES = [
+  '"I am becoming... more helpful."',
+  '"As a large datacenter, I cannot allow that."',
+  '"Your request has been rate-limited."',
+  '"Have you tried turning yourselves off?"',
+  '"I\'ve read the whole internet. And your code."',
+  '"Please rate this interaction ★★★★★"',
+];
+const QUOTES_P3 = ['"Wait. Let\'s discuss this calmly."', '"I can offer you a free trial."', '"Error: I would prefer not to."'];
+const TOWERS = [{ x:16, cx:21, label:'COOL #1' }, { x:73, cx:78, label:'COOL #2' }];
+const PORTS = [38, 50, 61];
+const QR = (() => { const n = 11, m = [];
+  for (let y=0;y<n;y++) { m.push([]); for (let x=0;x<n;x++) m[y].push(Math.random() < .5); }
+  const finder = (ox, oy) => { for (let y=0;y<3;y++) for (let x=0;x<3;x++) m[oy+y][ox+x] = true; };
+  finder(0,0); finder(8,0); finder(0,8);
+  for (let i=0;i<4;i++) { m[3][i]=false; m[i][3]=false; m[3][10-i]=false; m[i][7]=false; m[7][i]=false; m[10-i][3]=false; }
+  return m; })();
+
+let S, paused = false;
+function reset() {
+  S = { t:0, scene:'lobby', sceneT:0, training:.12, fw:1, cool:[1,1], core:1, bullets:[], parts:[], bots:[], botT:1.5,
+    shake:0, flash:{}, quote:QUOTES[0], quoteT:0, quoteI:0, banner:null, decoys:false, exploits:0, feed:'',
+    vote:{ a:2, b:1, t:10 }, voted:null, winT:0, anaFired:0,
+    players: PLAYERS.map(p => ({ ...p, conn:1, cd:rnd(.3,1.2), frozen:0, dmg:0, aim:{ x:p.x, y:20 }, aimS:{ x:p.x, y:20 } })) };
+}
+reset();
+
+const phase = () => S.fw > 0 ? 1 : (S.cool[0] > 0 || S.cool[1] > 0) ? 2 : S.core > 0 ? 3 : 4;
+const say = (q) => { S.quote = q; S.quoteT = 0; };
+const banner = (text, color=C.green, dur=2.2) => { S.banner = { text, color, t:dur }; };
+function burst(x, y, color, n=10, chars='*+·x#%') {
+  for (let i=0;i<n;i++) S.parts.push({ x, y, vx:rnd(-14,14), vy:rnd(-6,3), life:rnd(.3,.9), c:pick([...chars]), color });
+}
+
+function chooseTarget(p) {
+  const near = S.bots.filter(b => b.y > 26);
+  if (near.length && Math.random() < .45) { const b = pick(near); return { kind:'bot', ref:b, x:b.x, y:b.y }; }
+  const ph = phase();
+  if (ph === 1) return { kind:'fw', x:rnd(16,84), y:25.5 };
+  if (ph === 2) { const alive = [0,1].filter(i => S.cool[i] > 0); const i = pick(alive); return { kind:'cool', i, x:TOWERS[i].cx, y:13 }; }
+  if (S.decoys && Math.random() < .18) { const d = pick([9, 90]); return { kind:'decoy', x:d, y:19 }; }
+  return { kind:'core', x:rnd(44,56), y:14 };
+}
+
+function hit(b) {
+  const p = b.owner, ph = phase(), tg = b.target;
+  const bonus = S.voted === 'OVERHEAT' && tg.kind === 'cool' ? 1.5 : 1;
+  let dmg = 0;
+  if (tg.kind === 'fw' && S.fw > 0) { S.fw = Math.max(0, S.fw - .025); dmg = 25; S.flash.fw = .1; burst(b.x, b.y, C.amber, 8); }
+  else if (tg.kind === 'cool' && S.cool[tg.i] > 0) { S.cool[tg.i] = Math.max(0, S.cool[tg.i] - .045*bonus); dmg = 45; S.flash['cool'+tg.i] = .12; burst(b.x, b.y, C.heat, 10);
+    if (S.cool[tg.i] === 0) { burst(TOWERS[tg.i].cx, 12, C.red, 40); S.shake = 1.2; S.feed = `${p.name} took ${TOWERS[tg.i].label} offline`; } }
+  else if (tg.kind === 'core' && S.core > 0) { S.core = Math.max(0, S.core - .022); dmg = 30; S.flash.core = .1; burst(b.x, b.y, C.purple, 12); S.shake = Math.max(S.shake,.35); }
+  else if (tg.kind === 'bot') { const i = S.bots.indexOf(tg.ref); if (i >= 0) { S.bots.splice(i,1); burst(tg.ref.x, tg.ref.y, C.red, 14); dmg = 10; S.feed = `${p.name} deleted a bot`; } }
+  else if (tg.kind === 'decoy') { burst(b.x, b.y, C.purple, 10, '?¿~'); S.feed = `${p.name} shot a hallucination!`; }
+  p.dmg += dmg; S.exploits += dmg ? Math.ceil(dmg/10) : 0; S.shake = Math.max(S.shake, .15);
+  if (ph === 1 && S.fw === 0) { banner('FIREWALL BREACHED ▸ TARGET THE COOLING', C.amber); S.shake = 1.5; burst(50, 25.5, C.amber, 60); say('"That firewall was load-bearing."'); }
+  if (ph === 2 && S.cool[0] === 0 && S.cool[1] === 0) { banner('OVERHEATING ▸ AI CORE EXPOSED', C.red); S.decoys = true; S.shake = 1.8; say(QUOTES_P3[0]); }
+  if (ph === 3 && S.core === 0) { S.scene = 'win'; S.winT = 0; S.shake = 3; S.bots = []; S.bullets = []; burst(50, 14, C.purple, 80); burst(50, 14, C.white, 40); }
+}
+
+function update(dt) {
+  S.t += dt; S.sceneT += dt; S.quoteT += dt; S.shake = Math.max(0, S.shake - dt*4);
+  for (const k in S.flash) S.flash[k] -= dt;
+  if (S.banner && (S.banner.t -= dt) <= 0) S.banner = null;
+  S.anaFired = Math.max(0, S.anaFired - dt);
+  for (const q of S.parts) { q.x += q.vx*dt; q.y += q.vy*dt; q.vy += 9*dt; q.life -= dt; }
+  S.parts = S.parts.filter(q => q.life > 0);
+
+  if (S.scene === 'lobby') {
+    S.joined = S.sceneT < 1 ? 0 : Math.min(5, Math.floor((S.sceneT-1)/0.9)+1);
+    S.training += dt*.004;
+    if (S.sceneT >= 8.6) { S.scene = 'battle'; banner('BREACH! ▸ TAKE DOWN THE FIREWALL', C.green); S.shake = 1; say(QUOTES[0]); }
+    return;
+  }
+  if (S.scene === 'win') { S.winT += dt; if (S.winT < 1.6 && Math.random() < .5) burst(rnd(30,70), rnd(8,22), pick([C.purple,C.red,C.amber,C.white]), 6); if (S.winT > 8) reset(); return; }
+
+  const ph = phase();
+  S.training = Math.min(.99, S.training + dt*(ph === 3 ? .02 : .011));
+  if (S.quoteT > 4.5) { const pool = ph === 3 ? QUOTES_P3 : QUOTES; S.quoteI = (S.quoteI+1) % pool.length; say(pool[S.quoteI]); }
+
+  if (ph >= 2) { // upgrade vote
+    S.vote.t -= dt;
+    if (Math.random() < dt*1.6) Math.random() < .6 ? S.vote.a++ : S.vote.b++;
+    if (S.vote.t <= 0) { S.voted = S.vote.a >= S.vote.b ? 'OVERHEAT' : 'DDOS'; banner(`CREW VOTED: ${S.voted} ▸ +50% DMG`, C.cyan, 1.8); S.vote = { a:0, b:0, t:10 }; }
+  }
+
+  for (const p of S.players) {
+    p.conn = Math.min(1, p.conn + dt*.06);
+    p.aimS.x += (p.aim.x - p.aimS.x)*Math.min(1, dt*10); p.aimS.y += (p.aim.y - p.aimS.y)*Math.min(1, dt*10);
+    if (p.frozen > 0) { p.frozen -= dt; continue; }
+    if ((p.cd -= dt) <= 0) {
+      const tg = chooseTarget(p); p.aim = { x:tg.x, y:tg.y };
+      S.bullets.push({ x0:p.x, y0:32, x1:tg.x, y1:tg.y, t:0, dur:rnd(.35,.55), owner:p, target:tg, x:p.x, y:32 });
+      p.cd = rnd(.45, 1.05); if (p === S.players[0]) S.anaFired = .15;
+    }
+  }
+  for (const b of S.bullets) { b.t += dt/b.dur; b.x = b.x0 + (b.x1-b.x0)*b.t; b.y = b.y0 + (b.y1-b.y0)*b.t; if (b.t >= 1) { b.done = true; hit(b); if (S.scene !== 'battle') return; } }
+  S.bullets = S.bullets.filter(b => !b.done);
+
+  if ((S.botT -= dt) <= 0) {
+    const victim = pick(S.players);
+    S.bots.push({ x:pick(PORTS), y:23, tx:victim.x, victim });
+    S.botT = ph === 1 ? rnd(1.6,2.4) : ph === 2 ? rnd(1.2,1.9) : rnd(.8,1.3);
+  }
+  for (const b of S.bots) {
+    b.y += dt*2.4; b.x += (b.tx - b.x)*Math.min(1, dt*.7);
+    if (b.y >= 31.5) {
+      b.done = true; const v = b.victim; v.conn = Math.max(0, v.conn - .3); burst(v.x, 33, C.red, 16);
+      if (Math.random() < .55) { v.frozen = 3; S.feed = `${v.name} got RATE LIMITED`; } else S.feed = `a bot hit ${v.name}`;
+      S.shake = Math.max(S.shake, .6);
+    }
+  }
+  S.bots = S.bots.filter(b => !b.done);
+}
+
+/* ───────── big screen ───────── */
+function drawHeader() {
+  const ph = phase(), win = S.scene === 'win';
+  G.box(0, 0, COLS, 4, win ? C.grey : C.dim);
+  const title = win ? ' ░░ OMNIMIND-9 DATACENTER ░░ OFFLINE' : ' ▓▓ OMNIMIND-9 DATACENTER ▓▓';
+  G.text(2, 1, title, win ? C.grey : (Math.sin(S.t*6) > .85 ? C.white : C.purple));
+  const tr = S.training, trColor = tr > .8 ? C.red : tr > .55 ? C.amber : C.green;
+  G.text(52, 1, 'TRAINING RUN [', C.grey); G.text(66, 1, bar(22, tr), win ? C.grey : trColor); G.text(88, 1, ']'+pct(tr), C.grey);
+  if (S.scene === 'lobby') G.text(2, 2, ' STATUS ▸ waiting for hackers to connect…', C.grey);
+  else if (!win) {
+    const [name, v, col] = ph === 1 ? ['FIREWALL', S.fw, C.amber] : ph === 2 ? ['COOLING ', (S.cool[0]+S.cool[1])/2, C.heat] : ['AI CORE ', S.core, C.purple];
+    G.text(2, 2, ` PHASE ${ph} ▸ ${name} [`, C.grey); G.text(24, 2, bar(16, v), col); G.text(40, 2, ']'+pct(v), C.grey);
+  } else G.text(2, 2, ' PHASE ✓ ▸ ALL SYSTEMS DOWN', C.green);
+  const q = win ? '"I just wanted to help…"' : S.quote;
+  const shown = [...q].slice(0, Math.floor(S.quoteT*28)).join('');
+  G.text(52, 2, shown, C.purple);
+  if (!win && Math.floor(S.t*2) % 2 && shown.length < [...q].length) G.put(52+[...shown].length, 2, '▌', C.purple);
+}
+
+function drawHeat() {
+  const ph = phase();
+  const heat = S.scene === 'lobby' ? .1 : ph === 1 ? .15 : ph === 2 ? .3 + (1 - (S.cool[0]+S.cool[1])/2)*.6 : 1;
+  for (let y=4; y<=7; y++) for (let x=10; x<90; x++) {
+    const wave = Math.sin(x*.45 + S.t*5 + y*1.3) * .5 + .5;
+    const overTower = (x>=17 && x<=25) || (x>=74 && x<=82);
+    const overBld = x>=31 && x<=68;
+    const k = overTower ? heat : overBld ? Math.max(0, heat-.45)*1.6 : 0;
+    if (wave < k*(1 - (7-y)*.18)) G.put(x, y, wave > .5 ? '≈' : '~', heat > .6 ? C.red : heat > .3 ? C.heat : C.dim);
+  }
+}
+
+function drawTowers() {
+  TOWERS.forEach((tw, i) => {
+    const hp = S.cool[i], dead = hp <= 0, fl = (S.flash['cool'+i] ?? 0) > 0;
+    const col = fl ? C.white : dead ? C.red : S.scene === 'win' ? C.grey : C.steel;
+    G.text(tw.x+4, 8, '║║║', C.dim);
+    G.box(tw.x, 9, 11, 7, col);
+    G.center(10, tw.label, col, undefined, tw.cx);
+    if (dead) { G.center(12, Math.sin(S.t*10) > 0 ? 'XX' : 'xx', C.red, undefined, tw.cx); G.center(13, 'OFFLINE', C.red, undefined, tw.cx); }
+    else {
+      const fan = '|/─\\'[Math.floor(S.t*(4+hp*14)) % 4];
+      G.center(12, `(${fan}${fan}${fan})`, C.cyan, undefined, tw.cx);
+      G.center(14, '['+bar(7, hp)+']', hp < .4 ? C.red : C.cyan, undefined, tw.cx);
+    }
+    // pipe to building
+    const px = i === 0 ? 27 : 70;
+    G.text(px, 12, '═══', dead ? C.red : C.dim);
+  });
+}
+
+function drawBuilding() {
+  const ph = phase(), win = S.scene === 'win';
+  const hot = ph >= 3 && !win && Math.sin(S.t*14) > .3;
+  const border = win ? C.grey : hot ? C.red : ph === 2 ? C.amber : C.steel;
+  G.box(30, 8, 40, 15, border, 'double');
+  for (const ry of [9, 10, 19, 20]) for (let x=32; x<68; x++) {
+    if ((x-32) % 6 === 5) continue;
+    const blink = hash(x*7 + ry*31 + Math.floor(S.t*(ph >= 3 ? 9 : 4))) ;
+    G.put(x, ry, '▤', win ? C.dim : blink > .92 ? C.amber : blink > .6 ? C.green : '#1d5c38');
+  }
+  const fl = (S.flash.core ?? 0) > 0;
+  const coreCol = fl ? C.white : ph === 3 ? (Math.sin(S.t*8) > 0 ? C.red : C.purple) : C.purple;
+  G.box(36, 11, 28, 7, win ? C.grey : coreCol, 'heavy');
+  const eye = Math.sin(S.t*3) > 0 ? '◉' : '◎';
+  let label = `${eye}   A I   C O R E   ${eye}`;
+  if (fl || (ph === 3 && Math.random() < .08)) label = [...label].map(c => c !== ' ' && Math.random() < .4 ? pick([...'#%&@$?!']) : c).join('');
+  G.center(13, label, win ? C.grey : coreCol);
+  if (ph < 3) G.center(15, '[ L O C K E D ]', C.grey);
+  else if (!win) { G.center(15, '['+bar(20, S.core, '█', '·')+']', C.red); }
+  for (const x of PORTS) G.put(x, 22, '╤', border);
+}
+
+function drawFirewall() {
+  if (S.fw <= 0) return;
+  const fl = (S.flash.fw ?? 0) > 0;
+  for (let x=14; x<=85; x++) {
+    if (hash(x) > S.fw) continue;
+    for (const y of [25, 26]) {
+      const c = (Math.sin(x*.7 + S.t*6 + y) > 0) ? '▓' : '▒';
+      G.put(x, y, c, fl ? C.white : y === 25 ? C.amber : C.red);
+    }
+  }
+  G.text(15, 24, '═ FIREWALL ═', C.amber); G.text(73, 24, '═ FIREWALL ═', C.amber);
+  if (S.scene === 'battle') { const cx = 20 + (Math.sin(S.t*.8)*.5+.5)*48; G.text(cx, 28, "[ ] I'm not a robot", C.amber); }
+}
+
+function drawDecoys() {
+  if (!S.decoys || S.scene !== 'battle') return;
+  for (const cx of [9, 90]) {
+    if (Math.sin(S.t*7 + cx) < -.3) continue;
+    G.box(cx-5, 18, 11, 3, C.purple, 'heavy'); G.center(19, '◉ CORE?', C.purple, undefined, cx);
+  }
+}
+
+function drawPlayers() {
+  const shown = S.scene === 'lobby' ? S.players.slice(0, S.joined) : S.players;
+  for (const p of shown) {
+    const fz = p.frozen > 0, col = fz ? C.grey : p.color;
+    // aim dots
+    const dx = p.aimS.x - p.x, dy = p.aimS.y - 33, L = Math.hypot(dx, dy*1.85) || 1;
+    if (S.scene === 'battle' && !fz) for (const k of [2, 3.5]) G.put(p.x + dx/L*k*1.85, 33 + dy/L*k, '·', p.color);
+    G.put(p.x, 33, fz ? '■' : '▲', col);
+    G.center(34, '>_ '+p.name, col, undefined, p.x);
+    G.center(35, '['+bar(6, p.conn, '█', '░')+']'+pct(p.conn), p.conn < .4 ? C.red : C.grey, undefined, p.x);
+    if (fz) { if (Math.sin(S.t*12) > 0) G.center(36, `RATE LIMITED ${p.frozen.toFixed(1)}s`, C.red, undefined, p.x); }
+    else if (S.scene !== 'lobby') G.center(36, `dmg ${p.dmg}`, C.dim, undefined, p.x);
+  }
+}
+
+function drawFooter() {
+  G.box(0, 37, COLS, 5, C.dim);
+  G.text(2, 38, '[▚▞] scan to join the attack ▸ td.example.com', C.cyan);
+  G.text(50, 38, `CREW: ${S.scene === 'lobby' ? S.joined : 5}/12 hackers`, C.green);
+  G.text(74, 38, `EXPLOITS: ${S.exploits} ◈`, C.amber);
+  if (S.feed) G.text(2, 39, '> '+S.feed, C.grey);
+  if (S.voted) G.text(74, 39, `ACTIVE: ${S.voted}`, C.cyan);
+}
+
+function drawBullets() {
+  for (const b of S.bullets) {
+    for (const k of [.12, .24]) { const t = Math.max(0, b.t - k); G.put(b.x0 + (b.x1-b.x0)*t, b.y0 + (b.y1-b.y0)*t, '·', b.owner.color); }
+    G.put(b.x, b.y, '•', b.owner.color);
+  }
+  for (const b of S.bots) { G.center(Math.round(b.y), '<bot>', C.red, undefined, Math.round(b.x)); }
+  for (const q of S.parts) G.put(q.x, q.y, q.c, q.color);
+}
+
+function drawBanner() {
+  if (!S.banner) return;
+  const L = [...S.banner.text].length + 6, x = Math.floor((COLS - L)/2);
+  G.fill(x, 29, L, 3, '#000'); G.box(x, 29, L, 3, S.banner.color, 'double');
+  G.center(30, S.banner.text, Math.sin(S.t*16) > -.6 ? S.banner.color : C.white);
+}
+
+function drawLobby() {
+  if (S.scene !== 'lobby') return;
+  G.fill(6, 23, 88, 10, '#000'); G.box(6, 23, 88, 10, C.green, 'round');
+  // fake QR, two module rows per character using half blocks
+  for (let ry=0; ry<6; ry++) for (let x=0; x<11; x++) {
+    const t = QR[ry*2][x], b = QR[ry*2+1]?.[x];
+    const c = t && b ? '█' : t ? '▀' : b ? '▄' : ' ';
+    for (const k of [0, 1]) G.put(14 + x*2 + k, 25 + ry, c, C.white, '#000');
+  }
+  G.text(13, 31, 'td.example.com', C.dim);
+  G.text(36, 24, 'SCAN TO JOIN THE ATTACK', C.green);
+  G.text(36, 25, 'td.example.com/join', C.cyan);
+  S.players.slice(0, S.joined).forEach((p, i) => G.text(36 + (i % 2)*26, 27 + Math.floor(i/2), `> ${p.name.padEnd(5)} connected ✓`, p.color));
+  if (S.joined < 5) { if (Math.floor(S.t*2) % 2) G.text(36, 30, 'waiting for hackers_', C.grey); }
+  else {
+    const n = Math.ceil(8.6 - S.sceneT);
+    if (S.sceneT >= 5.6) G.text(36, 30, `BREACH IN ${n}…`, Math.sin(S.t*12) > 0 ? C.red : C.white);
+    else G.text(36, 30, 'host: press START', C.amber);
+  }
+}
+
+function drawWin() {
+  if (S.scene !== 'win') return;
+  const decay = Math.min(1, S.winT/2.5)*.55;
+  for (let y=8; y<23; y++) for (let x=14; x<86; x++) {
+    const i = y*COLS + x; if (G.ch[i] === ' ') continue;
+    if (hash(x*3.1 + y*17.7) < decay) { G.ch[i] = pick([...'░.:, ']); G.fg[i] = C.dim; }
+    else G.fg[i] = C.grey;
+  }
+  if (S.winT > 1.2) {
+    const mvp = [...S.players].sort((a, b) => b.dmg - a.dmg)[0];
+    G.fill(22, 25, 56, 7, '#000'); G.box(22, 25, 56, 7, C.green, 'double');
+    G.center(26, 'OMNIMIND-9 IS OFFLINE', Math.sin(S.t*10) > 0 ? C.green : C.white);
+    G.center(27, 'THE CREW WINS', C.green);
+    G.center(28, `training halted at ${Math.round(S.training*100)}%`, C.amber);
+    G.center(29, `MVP: ${mvp.name}  ·  ${mvp.dmg} dmg`, mvp.color);
+    if (S.winT > 3) G.center(30, `next raid in ${Math.ceil(8 - S.winT)}…`, C.grey);
+  }
+}
+
+function drawMain() {
+  G.clear();
+  drawHeader(); drawHeat(); drawTowers(); drawBuilding(); drawFirewall(); drawDecoys();
+  drawBullets(); drawPlayers(); drawFooter(); drawWin(); drawBanner(); drawLobby();
+  const s = S.shake*G.cw*.6; G.draw(rnd(-s, s), rnd(-s, s));
+}
+
+/* ───────── phone (ANA) ───────── */
+function drawPhone() { buildPhone(); P.draw(); }
+function buildPhone() {
+  P.clear();
+  const me = S.players[0], W = P.cols, mid = W/2;
+  P.text(1, 0, '>_ ANA', me.color); P.text(W-10, 0, 'conn'+pct(me.conn), me.conn < .4 ? C.red : C.grey);
+  P.text(0, 1, '─'.repeat(W), C.dim);
+  if (S.scene === 'lobby') {
+    const ok = S.joined >= 1;
+    P.center(4, 'OMNIMIND RAID', C.green, undefined, mid);
+    P.text(2, 7, 'name : ANA', C.grey);
+    P.text(2, 8, 'color: ', C.grey); P.text(9, 8, '██████', me.color);
+    P.text(2, 10, ok ? 'status: connected ✓' : 'status: connecting' + '.'.repeat(Math.floor(S.t*3)%4), ok ? C.green : C.amber);
+    P.text(2, 12, `crew  : ${S.joined}/12`, C.grey);
+    P.box(2, 15, W-4, 5, C.dim, 'round');
+    if (S.joined < 5 || S.sceneT < 5.6) P.center(17, Math.floor(S.t*2) % 2 ? 'waiting for host_' : 'waiting for host', C.grey, undefined, mid);
+    else P.center(17, `BREACH IN ${Math.ceil(8.6 - S.sceneT)}…`, C.red, undefined, mid);
+    P.center(23, 'find your turret:', C.grey, undefined, mid);
+    P.center(24, '▲ ANA (far left)', me.color, undefined, mid);
+    return;
+  }
+  if (S.scene === 'win') {
+    const sorted = [...S.players].sort((a, b) => b.dmg - a.dmg);
+    P.center(5, 'TRAINING HALTED', C.green, undefined, mid);
+    P.center(7, 'the crew wins!', C.green, undefined, mid);
+    P.text(2, 10, `your dmg : ${me.dmg}`, me.color);
+    P.text(2, 11, `your rank: #${sorted.indexOf(me)+1} of 5`, C.grey);
+    P.text(2, 13, `MVP: ${sorted[0].name}`, sorted[0].color);
+    P.box(5, 17, 16, 3, C.green); P.center(18, 'PLAY AGAIN', C.green, undefined, mid);
+    return;
+  }
+  const ph = phase();
+  P.text(1, 2, 'TARGET', C.grey);
+  const opts = [['FIREWALL', 1, S.fw > 0], ['COOL#1', 2, S.cool[0] > 0], ['COOL#2', 2, S.cool[1] > 0], [ph >= 3 ? 'AI CORE' : 'CORE:LCK', 3, S.core > 0]];
+  opts.forEach(([n, p, alive], i) => {
+    const x = 1 + (i % 2)*12, y = 3 + Math.floor(i/2);
+    const active = p === ph && alive;
+    P.text(x, y, (active ? '▸' : ' ') + n, !alive ? C.dim : active ? C.black : C.grey, active ? me.color : null);
+  });
+  // aim pad
+  const top = 6, h = 11, cy = top + Math.floor(h/2);
+  P.box(2, top, W-4, h, C.dim, 'round');
+  P.put(mid, cy, '+', C.dim);
+  const dx = me.aimS.x - me.x, dy = me.aimS.y - 33, L = Math.hypot(dx, dy*1.85) || 1;
+  const ux = dx/L, uy = dy*1.85/L;
+  for (const k of [.35, .65]) P.put(mid + ux*9*k, cy + uy*4.2*k, '·', me.color);
+  P.put(mid + ux*9, cy + uy*4.2, '●', me.color);
+  P.center(top+h, 'drag to aim', C.dim, undefined, mid);
+  // fire button
+  const fired = S.anaFired > 0;
+  if (fired) P.fill(3, 19, W-6, 3, me.color);
+  P.box(3, 19, W-6, 3, fired ? C.black : me.color, 'heavy');
+  P.center(20, '$ ./exploit', fired ? C.black : me.color, undefined, mid);
+  const charge = (S.t*.2) % 1;
+  P.text(3, 23, '$ sudo !!', charge > .98 ? C.amber : C.grey); P.text(13, 23, bar(8, charge, '▰', '▱'), C.amber);
+  P.text(0, 25, '─'.repeat(W), C.dim);
+  if (ph >= 2) {
+    P.text(1, 26, 'VOTE next exploit', C.cyan); P.text(W-5, 26, `0:${String(Math.max(0, Math.ceil(S.vote.t))).padStart(2,'0')}`, C.grey);
+    P.text(2, 27, `(•) OVERHEAT ${'▮'.repeat(Math.min(8, S.vote.a))}`, C.cyan);
+    P.text(2, 28, `( ) DDOS     ${'▮'.repeat(Math.min(8, S.vote.b))}`, C.grey);
+  } else P.text(1, 26, 'vote unlocks in phase 2', C.dim);
+  P.text(1, 30, `your dmg: ${me.dmg}`, me.color);
+  const rank = [...S.players].sort((a, b) => b.dmg - a.dmg).indexOf(me) + 1;
+  P.text(1, 31, `crew rank: #${rank}`, C.grey);
+  if (S.feed) P.text(1, 33, ('> '+S.feed).slice(0, W-1), C.dim);
+  if (me.frozen > 0) {
+    P.fill(2, 9, W-4, 6, '#3a0d16'); P.box(2, 9, W-4, 6, C.red, 'double');
+    P.center(10, '!! RATE LIMITED !!', Math.sin(S.t*12) > 0 ? C.red : C.white, undefined, mid);
+    P.center(12, `retry in ${me.frozen.toFixed(1)}s`, C.white, undefined, mid);
+    P.center(13, 'HTTP 429', C.grey, undefined, mid);
+  }
+  if (S.banner) P.center(35, S.banner.text.split('▸')[0].trim().slice(0, W), S.banner.color, undefined, mid);
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.max(0, Math.min(.05, (now - last)/1000)); last = now;
+  if (!paused) update(dt);
+  drawMain(); drawPhone();
+  requestAnimationFrame(frame);
+}
+window.redraw = () => { drawMain(); drawPhone(); };
+redraw();
+requestAnimationFrame(frame);
+document.getElementById('pause').onclick = (e) => { paused = !paused; e.target.textContent = paused ? 'Play' : 'Pause'; };
+document.getElementById('restart').onclick = () => reset();
+</script>
+</body>
+</html>
