@@ -16,15 +16,16 @@
 
 Three lanes, one model each, each in **its own git worktree on its own branch**, owning **disjoint files**. Every lane depends only on the **Contract** (Task 0), never on another lane's code.
 
-| Lane | Model | Owns | Tasks |
-|---|---|---|---|
-| — | **Opus 5.5** (`claudeAgent` / `claude-opus-5-5`) | contract | **Task 0** (runs alone first, merged to `main`) |
-| **A: Simulation** | **Opus 5.5** | `src/game/types/**`, `src/net/status.js`, `test/game/**` | A1–A5 |
-| **B: Network & Infra** | **GPT 6.2 Sol** (`codex` / `gpt-6.2-sol`) | `server/**`, `src/net/bridge.js`, `src/join/connection.js`, `Dockerfile`, `compose.yaml`, `.env.example`, `.dockerignore`, `test/server/**`, `test/net/bridge.test.js` | B1–B5 |
-| **C: Visuals & Phone UI** | **Gemini 4 Neon** (`antigravity` / `gemini-4-neon`) | `src/game/render/**`, `join.html`, `src/join/view.js`, `src/join/main.js`, `src/join/style.css`, `test/render/**`, `test/join/**` | C1–C5 |
-| — | **Opus 5.5** | `src/main.js`, merges | **Task 9** integration (after A, B and C merge) |
+| Lane                      | Model                                               | Owns                                                                                                                                                                   | Tasks                                                                                                                                                                                                                                               |
+| ------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| —                         | **Opus 5.5** (`claudeAgent` / `claude-opus-5-5`)    | contract                                                                                                                                                               | **Task 0** (runs alone first, merged to `main`). **Done:** the contract lives in `src/game/constants.js`, `src/net/protocol.js`, `src/game.ijs` and `test/contract.test.js`. Those files are authoritative if this plan and the code ever disagree. |
+| **A: Simulation**         | **Opus 5.5**                                        | `src/game/types/**`, `src/net/status.js`, `test/game/**`                                                                                                               | A1–A5                                                                                                                                                                                                                                               |
+| **B: Network & Infra**    | **GPT 6.2 Sol** (`codex` / `gpt-6.2-sol`)           | `server/**`, `src/net/bridge.js`, `src/join/connection.js`, `Dockerfile`, `compose.yaml`, `.env.example`, `.dockerignore`, `test/server/**`, `test/net/bridge.test.js` | B1–B5                                                                                                                                                                                                                                               |
+| **C: Visuals & Phone UI** | **Gemini 4 Neon** (`antigravity` / `gemini-4-neon`) | `src/game/render/**`, `join.html`, `src/join/view.js`, `src/join/main.js`, `src/join/style.css`, `test/render/**`, `test/join/**`                                      | C1–C5                                                                                                                                                                                                                                               |
+| —                         | **Opus 5.5**                                        | `src/main.js`, merges                                                                                                                                                  | **Task 9** integration (after A, B and C merge)                                                                                                                                                                                                     |
 
 Rules for every lane:
+
 - Touch only the files your lane owns. If a Contract file seems wrong, **stop and report**. Don't edit it.
 - Branches: `lane-a-sim`, `lane-b-net`, `lane-c-visual`, all from `main` after Task 0. Merge order: B → A → C → Task 9 (B only touches its own files, and C's render tests use fixtures, so the order is only about review load).
 - `pnpm test` and `pnpm lint` must pass on your branch before handoff.
@@ -56,6 +57,7 @@ Rules for every lane:
 ## Task 0: Contract and scaffolding (Opus 5.5, alone, before the lanes)
 
 **Files:**
+
 - Modify: `package.json` (deps `ws@^8.23.1`, `qrcode-generator@^2.0.4`; script `"start": "node server/index.js"`), `vite.config.js` (multi-page input + `/ws` proxy), `src/game.ijs`, `index.html` (title `OMNIMIND RAID`, canvas `width=1500 height=1092`), `public/style.css` (canvas `width: min(100vw, 1500px * 100vh / 1092px)`-style letterbox, font stack `ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace`)
 - Create: `src/game/constants.js`, `src/net/protocol.js`, `join.html` (stub body `<main id="app"></main>` + `<script type="module" src="/src/join/main.js">`), stub modules (below), `test/contract.test.js`
 - Delete: the coin game's types/entities in `src/game.ijs` and its tests in `test/game.test.js`.
@@ -63,41 +65,66 @@ Rules for every lane:
 **Interfaces (Produces, exact; every lane codes against this):**
 
 `src/game/constants.js` exports:
+
 ```js
 export const GRID = { cols: 100, rows: 42 }
-export const CELL = { w: 15, h: 26 }            // px; aspect = CELL.h / CELL.w
+export const CELL = { w: 15, h: 26 } // px; aspect = CELL.h / CELL.w
+export const GAME_SIZE = [1500, 1092]
 export const MAX_PLAYERS = 12
 export const SLOT_ORDER = [0, 11, 5, 6, 2, 9, 3, 8, 1, 10, 4, 7]
 export const SLOT_COLS = [6, 14, 22, 30, 38, 46, 54, 62, 70, 78, 86, 94]
 export const TURRET_ROW = 33
-export const PALETTE = ["#4fc3f7","#ffd54f","#81c784","#f48fb1","#ff8a65","#b388ff",
-                        "#4dd0e1","#dce775","#f06292","#a1887f","#90caf9","#ffb74d"] // index = slot
+export const PALETTE = [
+  "#4fc3f7",
+  "#ffd54f",
+  "#81c784",
+  "#f48fb1",
+  "#ff8a65",
+  "#b388ff",
+  "#4dd0e1",
+  "#dce775",
+  "#f06292",
+  "#a1887f",
+  "#90caf9",
+  "#ffb74d",
+] // index = slot
 export const REGIONS = {
-  building: { col: 30, row: 8,  w: 40, h: 15 },
-  core:     { col: 36, row: 11, w: 28, h: 7 },
-  cool0:    { col: 16, row: 9,  w: 11, h: 7 },
-  cool1:    { col: 73, row: 9,  w: 11, h: 7 },
+  building: { col: 30, row: 8, w: 40, h: 15 },
+  core: { col: 36, row: 11, w: 28, h: 7 },
+  cool0: { col: 16, row: 9, w: 11, h: 7 },
+  cool1: { col: 73, row: 9, w: 11, h: 7 },
   firewall: { col: 14, row: 25, w: 72, h: 2 },
 }
-export const PORT_COLS = [38, 50, 61]; export const PORT_ROW = 23
+export const PORT_COLS = [38, 50, 61]
+export const PORT_ROW = 23
 export const BASE_HP = { firewall: 120, cool0: 60, cool1: 60, core: 150 }
-export const SHOT = { speed: 40, cooldown: 1 / 3, damage: 1 }   // cells/s
-export const BOT = { speed: 2.4, steer: 0.7, reachRow: 32, connLoss: 0.3, freezeChance: 0.5,
-                     freeze: 3, spawn: { 1: 2.0, 2: 1.6, 3: 1.1 } }
+export const SHOT = { speed: 40, cooldown: 1 / 3, damage: 1 } // cells/s
+export const BOT = {
+  speed: 2.4,
+  steer: 0.7,
+  reachRow: 32,
+  connLoss: 0.3,
+  freezeChance: 0.5,
+  freeze: 3,
+  spawn: { 1: 2.0, 2: 1.6, 3: 1.1 },
+}
 export const CONN = { regen: 0.06, downTime: 5, downRestore: 0.5 }
 export const TRAINING = { start: 0.1, rate: 0.005, rateCore: 0.0075 }
 export const TIMING = { countdown: 3, result: 8, reserve: 60, statusMs: 100 }
-export const AIM = { min: 0.15, max: Math.PI - 0.15 }          // radians, 0 = right, π/2 = up
+export const AIM = { min: 0.15, max: Math.PI - 0.15 } // radians, 0 = right, π/2 = up
 export const hpScale = (players) => 0.6 + 0.4 * Math.max(1, players)
-export const firewallCellAlive = (col, fraction) => {          // same hash as the mockup
+export const firewallCellAlive = (col, fraction) => {
+  // same hash as the mockup
   const s = Math.sin(col * 12.9898) * 43758.5453
   return s - Math.floor(s) < fraction
 }
 ```
 
 `src/net/protocol.js` exports:
+
 ```js
 export const MAX_BYTES = 512
+export const MAX_HOST_BYTES = 4096                              // host → relay messages
 export const NAME_RE = /^[A-Za-z0-9 _-]{1,10}$/
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 // Each returns { ok: true, msg } or { ok: false, error: string }. Never throws.
@@ -105,6 +132,7 @@ export function parsePhoneMessage(raw)   // t ∈ hello{id,name} aim{a:finite nu
 export function parseHostMessage(raw)    // t ∈ status{to:uuid,data:object} broadcast{data:object} ping{}
 export function encode(msg)              // JSON.stringify
 ```
+
 Relay → host: `{t:"join",id,name}`, `{t:"leave",id}`, `{t:"input",id,msg}`. Relay → phone: `{t:"welcome",id}`, `{t:"status",data}`, `{t:"full"}`, `{t:"hostMissing"}`, `{t:"hostBack"}`, `{t:"pong"}`.
 
 **Engine events (fed by the bridge or the keyboard; names are fixed):**
@@ -112,6 +140,7 @@ External: `playerJoin {id, name}` · `playerLeave {id}` · `turretAim {id, angle
 Internal: `battleStart` (countdown finished; Crew, Boss and Combat reset on this) · `lobbyEnter` (back to lobby; Combat and Fx clear) · `playerFired {id}` (Combat → Crew sets `cooldown`) · `shotHit {target, ownerId, col, row}` where target ∈ `firewall|cool0|cool1|core|armor` · `damageDealt {ownerId, amount}` (Boss → Crew adds `dmg`) · `botDestroyed {id, col, row, ownerId}` · `playerHit {id, frozen}` · `phaseChange {phase}` · `roundEnd {result: "win"|"lose"}`.
 
 **Entity shapes (ids fixed; lanes A writes them, lane C reads them):**
+
 ```
 game    { type:"Game", state:"lobby"|"countdown"|"battle"|"win"|"lose", timer:number, training:number,
           phase:1|2|3, size:[1500,1092], backgroundColor:"#020405", devMode:false }
@@ -165,6 +194,7 @@ All tests live in `test/game/*.test.js` and use `createGame(gameConfig)` from `@
 
 **Files:** `src/game/types/combat.js`, `src/game/geometry.js`; Tests `test/game/geometry.test.js`, `test/game/combat.test.js`
 **Interfaces:** Produces `turretOrigin(slot) → {col: SLOT_COLS[slot], row: TURRET_ROW - 1}`, `aimVector(angle) → {dc, dr}` with `dc = cos(a)·SHOT.speed`, `dr = −sin(a)·SHOT.speed / (CELL.h/CELL.w)`, `regionAt(col, row, boss) → "firewall"|"cool0"|"cool1"|"core"|"armor"|null` (the firewall counts only where `firewallCellAlive(floor(col), hp/max)` and `hp > 0`; `core` and `cool*` are their boxes; the rest of `building` is `armor`). Combat on `update(dt)`, during `game.state === "battle"` only:
+
 1. For each online player with `firing && cooldown ≤ 0 && frozen ≤ 0 && down ≤ 0`: spawn a shot at `turretOrigin` with the player's color, `fired += 1`, notify `playerFired {id}`. Combat reads the crew through `api.getEntity("crew")` and never writes it.
 2. Move shots along a path in **sub-steps of at most 0.5 cell**, so a shot can't tunnel through a 2-row firewall. On a bot (|Δcol| ≤ 2, |Δrow| ≤ 0.6) → remove both, notify `botDestroyed`. On a region → notify `shotHit {target, ownerId, col, row}` and remove the shot. Off-grid or `row < 4` → remove.
 3. Bots: `botTimer` counts down from `BOT.spawn[phase] / (1 + 0.1·(online−1))`. Spawn at a random `PORT_COLS` column, `PORT_ROW`, targeting a random online player's slot. Move `row += BOT.speed·dt`, `col += (SLOT_COLS[targetSlot]−col)·min(1, BOT.steer·dt)`. At `row ≥ BOT.reachRow` → notify `playerHit {id, frozen: Math.random() < BOT.freezeChance}` for the player in that slot (if any) and remove the bot.
@@ -229,6 +259,7 @@ Server code is plain Node ESM in `server/`. Tests run the real server on port 0 
 
 **Files:** `src/net/bridge.js`, `src/join/connection.js`; Test `test/net/bridge.test.js`, `test/join/connection.test.js`
 **Interfaces:**
+
 - `createBridge({ engine, url, statusFor, intervalMs = 100, WebSocketImpl = WebSocket, setInterval, clearInterval }) → { close() }`. Relay `join` → `engine.notify("playerJoin", {id, name})`; `leave` → `playerLeave`; `input` aim → `turretAim {id, angle: msg.a}`; fire → `turretFire {id, on}`; special → `playerSpecial {id}`; vote → `playerVote {id, option}`. Every `intervalMs`, for each id it has seen join (minus those that left) → send `{t:"status", to:id, data: statusFor(engine.getState(), id)}` (skip null). Reconnect with backoff 0.5 s ×2 up to 5 s. Ping every 25 s.
 - `connect({ url, id, name, onStatus, onState, WebSocketImpl = WebSocket }) → { send(msg), close() }`. Sends `hello` on open; `onState("connecting"|"connected"|"full"|"hostMissing"|"reconnecting")`; `onStatus(data)`. Reconnects with the same backoff unless `full`. Client-side `aim` throttle: ≤ 20/s (latest value wins, trailing send).
 - [ ] **Step 1: Tests** (fake WebSocket class + fake engine `{ notify: vi.fn(), getState: () => ({}) }`): each relay message maps to exactly the right `engine.notify`; status sent to joined ids only, not after `leave`; reconnect after close; `connect` sends hello first; `full` stops reconnecting; aim throttled to 20/s with the trailing value delivered.
@@ -239,6 +270,7 @@ Server code is plain Node ESM in `server/`. Tests run the real server on port 0 
 
 **Files:** `Dockerfile`, `compose.yaml`, `.env.example`, `.dockerignore`, `README.md` (replace the "Getting started" section with run instructions), `scripts/smoke.mjs`
 **Interfaces:**
+
 - `Dockerfile`: stage `build` (`node:26-alpine`, `corepack enable`, `pnpm install --frozen-lockfile`, `pnpm build`); stage `run` (`node:26-alpine`, `pnpm install --prod --frozen-lockfile`, copy `dist/` + `server/` + `src/net/protocol.js`, `USER node`, `EXPOSE 3000`, `HEALTHCHECK` via `wget -qO- localhost:3000/healthz`, `CMD ["node","server/index.js"]`). **Note:** `server/` imports `../src/net/protocol.js`, so keep that relative path in the image.
 - `compose.yaml`: service `game` (build `.`, `env_file: .env`, `ports: ["3000:3000"]`, `restart: unless-stopped`); service `tunnel` (`cloudflare/cloudflared:<pinned tag ≥ 2026.x>`, `command: tunnel --no-autoupdate run`, `environment: TUNNEL_TOKEN: ${TUNNEL_TOKEN}` from `.env`, `depends_on: game: condition: service_healthy`, `restart: unless-stopped`, **no profile: it's part of the default `docker compose up`**). The user configures the tunnel and its public hostname (`td.<domain>` → `http://game:3000`) in the Cloudflare dashboard and pastes the token into `.env`. Until then the `tunnel` container keeps restarting, which is harmless, and the game still works locally on `localhost:3000`. The README says so. Optional service `tunnel-quick` (`command: tunnel --no-autoupdate --metrics 0.0.0.0:2000 --url http://game:3000`, `profiles: ["quick"]`) is the fallback when there's no token.
 - `.env.example`: `HOST_KEY=change-me-to-16+-chars`, `PUBLIC_URL=https://td.example.com`, `TUNNEL_TOKEN=` (from the Cloudflare dashboard: Zero Trust → Networks → Tunnels → your tunnel → token), `MAX_PLAYERS=12`, `QUICK_TUNNEL_METRICS=` (set to `http://tunnel-quick:2000` only for quick mode, with `PUBLIC_URL` left empty).
@@ -259,6 +291,7 @@ Render tests use plain state fixtures (objects matching the Contract's entity sh
 
 **Files:** `src/game/render/grid.js`; Test `test/render/grid.test.js`
 **Interfaces:** `class Grid { constructor(cols, rows); clear(); put(col, row, ch, fg?, bg?); get(col, row) → {ch, fg, bg}; text(col, row, str, fg?, bg?); center(row, str, fg?, bg?, cx?); fill(col, row, w, h, bg); box(col, row, w, h, fg, style: "single"|"double"|"heavy"|"round"); drawTo(ctx, { cellW, cellH, font, offsetX = 0, offsetY = 0 }) }`. `put` rounds coordinates and ignores out-of-bounds positions. `text` iterates code points (`for…of`). `drawTo` paints backgrounds, then one `fillText` per non-space cell at the cell center.
+
 - [ ] **Step 1: Tests:** `put out of bounds is ignored`; `text handles multi-byte chars` (`"◉ A"` occupies 3 cells); `center` places `"ABC"` at cols 48–50 on a 100-wide grid; `box double corners are ╔╗╚╝`; `drawTo skips spaces` (`callsTo(calls,"fillText").length` = non-space count); `fillText lands at cell centers` (`[ , ch, x, y]` = `[(c+.5)·15, (r+.55)·26]`).
 - [ ] **Step 2–4:** Fail → implement → pass. Port the mockup's `Grid` without its canvas/resize parts.
 - [ ] **Step 5:** Commit `feat(render): ASCII grid buffer`.
@@ -267,6 +300,7 @@ Render tests use plain state fixtures (objects matching the Contract's entity sh
 
 **Files:** `src/game/render/compose.js`, `src/game/render/screen.js`, `src/game/render/qr.js`; Tests `test/render/compose.test.js`, `test/render/qr.test.js`
 **Interfaces:**
+
 - `qrMatrix(text) → boolean[][]` (`qrcode-generator`, type 0 auto, error level `"M"`); `drawQr(grid, col, row, matrix, { quiet = 1 })` draws two module rows per character with `▀▄█` (white on `#000`), each module 2 columns wide. Size in cells = `(n+2·quiet)·2` wide × `ceil((n+2·quiet)/2)` tall.
 - `composeScreen(grid, state, t) → grid`, where `state` = `{ game, crew, boss, combat, fx, screen }` (the entity shapes) and `t` = seconds. Draws, in this order (match the mockup): header box rows 0–3 (title `▓▓ OMNIMIND-9 DATACENTER ▓▓`, `TRAINING RUN [22-cell bar]NNN%` at col 52, phase line `PHASE n ▸ FIREWALL|COOLING |AI CORE  [16-cell bar]NNN%`, typed-out `fx.quote` at col 52); heat rows 4–7 (grows with phase and dead towers); towers (`REGIONS.cool0/1`: label, fan, hp bar, `OFFLINE`); building (`REGIONS.building` double box, rack rows 9, 10, 19, 20 of blinking `▤`, core heavy box with `◉   A I   C O R E   ◉` and `[ L O C K E D ]` or a 20-cell HP bar in phase 3, glitch chars while `flash.core > 0`, ports `╤`); firewall cells via `firewallCellAlive` (rows 25–26, `▓▒` shimmer, white while flashing, label `═ FIREWALL ═`); shots (`•` + two `·` trail cells along `-dc,-dr`); bots `<bot>` centered on col; particles; turrets for **every player in crew** at `SLOT_COLS[slot]`, row 33: `▲` (or `■` grey if frozen/down/offline), row 34 `>_ NAME`, row 35 `[6-cell conn]NNN%`, row 36 `RATE LIMITED n.ns` blinking or `dmg N` or `offline`, plus 2 aim dots; footer box rows 37–41 with a **small QR** (`drawQr` of `screen.publicUrl + "/join"`) at the right edge, `scan to join ▸ <url>` text, `CREW: n/12 hackers`, `EXPLOITS: <sum dmg> ◈`, `> fx.feed`; banner (`fx.banner`) centered on rows 29–31; **lobby overlay** when `game.state === "lobby"` (large QR on the left, `SCAN TO JOIN THE ATTACK`, the URL, joined names in their colors, `host: press SPACE to start` or `waiting for hackers_`); **countdown** `BREACH IN n…`; **win** (ruin decay of rows 8–22 + box `OMNIMIND-9 IS OFFLINE / THE CREW WINS / training halted at N% / MVP: NAME · N dmg`); **lose** (box `OMNIMIND-9 HAS FINISHED TRAINING / the crew lost / reached 100%`).
 - `Screen` type: `render(entity, ctx, api)` builds state from `api.getEntities()`, composes into a module-level `Grid(100, 42)`, and draws with `CELL` size and `fx.shake` offset (`±shake·CELL.w·0.6`). `publicUrl` is set by `src/main.js` (Task 9).
@@ -278,6 +312,7 @@ Render tests use plain state fixtures (objects matching the Contract's entity sh
 
 **Files:** `src/game/render/fx.js`; Test `test/render/fx.test.js` (uses `createGame` with the repo's `game.ijs`, which works with Lane A's stubs because the Fx type is self-contained)
 **Interfaces:** `Fx` type handling `update(dt)` (move particles `col += vc·dt`, `row += vr·dt`, `vr += 9·dt`; drop at life ≤ 0; cap 400; shake decays 4/s; banner and quote timers; rotate quotes every 4.5 s from `QUOTES` / `QUOTES_CORE` (copy the mockup's lists)); `shotHit` → burst (8 particles; color by target: firewall `#ffb347`, cool `#ff7043`, core `#b388ff`, armor `#6f7f77` with 3 `·`); `botDestroyed` → 14 red particles + `feed = "<NAME> deleted a bot"`; `playerHit` → shake ≥ 0.6, `feed = "<NAME> got RATE LIMITED"` or `"a bot hit <NAME>"`; `phaseChange` → banner (`FIREWALL BREACHED ▸ TARGET THE COOLING`, amber / `OVERHEATING ▸ AI CORE EXPOSED`, red), shake 1.5, quote change; `battleStart` → banner `BREACH! ▸ TAKE DOWN THE FIREWALL`; `roundEnd` → shake 3 + 120 particles; `lobbyEnter` → clear. Names come from `api.getEntity("crew")`.
+
 - [ ] **Step 1: Tests:** each event produces its effect (counts and strings above); `particles capped at 400`; `banner expires after its t`; `quote rotates after 4.5 s`.
 - [ ] **Step 2–4:** Fail → implement → pass.
 - [ ] **Step 5:** Commit `feat(render): effects`.
@@ -286,6 +321,7 @@ Render tests use plain state fixtures (objects matching the Contract's entity sh
 
 **Files:** `join.html`, `src/join/view.js`, `src/join/main.js`, `src/join/style.css`; Test `test/join/view.test.js`
 **Interfaces:**
+
 - `renderStatus(root, status, connState)` updates the DOM idempotently (no re-creating the aim pad or buttons per call). Sections and ids: `#hdr` (`>_ NAME` + `conn NNN%`), `#objective`, `#pad` (aim area with `#dot`), `#fire` (button `$ ./exploit`), `#special` (hidden until stretch), `#vote` (hidden until stretch), `#me` (`your dmg: N` / `crew rank: #r of n`), `#feed`, overlay `#overlay` with modes `rate-limited` (`!! RATE LIMITED !!`, `retry in n.ns`, `HTTP 429`), `down` (`CONNECTION LOST`), `hostMissing` (`waiting for host…`), `full` (`crew full: try next round`), `reconnecting`, `lobby` (`connected ✓, waiting for host` / `BREACH IN n…`), `win`/`lose` (result + your dmg + rank). The CSS custom property `--me` is set to `status.color`.
 - `src/join/main.js`: first visit shows `#join-form` (name input, prefilled with a random `HACKER-NN`, `maxlength=10`, pattern from `NAME_RE`, JOIN button). The id is `crypto.randomUUID()` kept in `localStorage["omnimind.id"]` and the name in `localStorage["omnimind.name"]` (wrap storage in try/catch). On JOIN → `connect({ url: (location.protocol==="https:"?"wss://":"ws://") + location.host + "/ws", ... })`. Aim: `pointerdown`/`pointermove` on `#pad` → `angle = atan2(-(y−cy), x−cx)` clamped to `[AIM.min, AIM.max]`, send `{t:"aim",a}`, move `#dot`. Fire: `pointerdown` → `{t:"fire",on:true}`, `pointerup`/`pointercancel`/`pointerleave` → `{on:false}`. `navigator.vibrate?.(30)` when `frozen` turns positive.
 - `style.css`: black background, the mockup's monospace look, portrait layout with no scrolling (`100dvh`), `touch-action: none` on `#pad`/`#fire`, `user-select: none`, `-webkit-touch-callout: none`, FIRE button ≥ 64 px tall, inverted while held.
@@ -297,6 +333,7 @@ Render tests use plain state fixtures (objects matching the Contract's entity sh
 ### Task C5: Visual polish pass against the mockup
 
 **Files:** only Lane C files.
+
 - [ ] **Step 1:** With fixtures, write `scripts/render-fixtures.html` (dev-only, not built) that renders `composeScreen` for lobby / phase 1 / phase 3 / win / lose side by side with the mockup. Compare by eye: colors, header, banners, heat, glitch, ruin.
 - [ ] **Step 2:** Fix differences. `pnpm test` stays green.
 - [ ] **Step 3:** Commit `style(render): match mockup`.
@@ -307,6 +344,7 @@ Render tests use plain state fixtures (objects matching the Contract's entity sh
 
 **Files:** `src/main.js`, `test/integration.test.js`
 **Interfaces:** `src/main.js`: reads `host` from `location.search`; fetches `/config.json` → `publicUrl` (fallback `location.origin`) and sets `game.entities.screen.publicUrl = publicUrl` **before** `new Engine`; builds the engine (`new Engine(createRenderer(canvas), game)`), `await engine.init()`, `engine.start()`; if a `host` key is present, `createBridge({ engine, url: wsBase + "/ws?role=host&key=" + encodeURIComponent(key), statusFor })`; with no key, shows the canvas with a lobby notice `open with ?host=<HOST_KEY>` (the Screen draws it when `screen.publicUrl` is empty: add a one-line fixture test in Lane C's compose tests during this task).
+
 - [ ] **Step 1: Test `test/integration.test.js`:** `createGame(gameConfig)` + the real `statusFor`: 4 `playerJoin`, `roundStart`, `advance(4)` → battle; all four aim at π/2 and fire; `advance(240)` → state is `win` or `lose` (never stuck in `battle`), and each player's status has `scene` equal to it.
 - [ ] **Step 2–4:** Fail → implement → pass. Run `pnpm test && pnpm lint && pnpm build`.
 - [ ] **Step 5: Full stack:** `docker compose up -d --build` (with the real `TUNNEL_TOKEN` once the user has set up the dashboard; otherwise the quick profile), open `http://localhost:3000/?host=<HOST_KEY>` on the projector machine, scan the QR code with **two real phones on mobile data** (iOS Safari + Android Chrome), play one full round. Checklist: join < 15 s · turret colors match the phones · aim and fire responsive · rate-limit overlay appears · lock one phone for 20 s and unlock → same turret · result screen → lobby · `docker compose logs game` has no errors.

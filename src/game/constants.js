@@ -1,0 +1,61 @@
+// The shared contract for every lane: layout, balance and timing.
+// Grid coordinates: (col, row) floats, row 0 at the top, row grows downward.
+
+export const GRID = { cols: 100, rows: 42 }
+export const CELL = { w: 15, h: 26 } // px; aspect = CELL.h / CELL.w
+export const GAME_SIZE = [GRID.cols * CELL.w, GRID.rows * CELL.h] // 1500 × 1092
+
+export const MAX_PLAYERS = 12
+export const SLOT_ORDER = [0, 11, 5, 6, 2, 9, 3, 8, 1, 10, 4, 7]
+export const SLOT_COLS = [6, 14, 22, 30, 38, 46, 54, 62, 70, 78, 86, 94]
+export const TURRET_ROW = 33
+// Index = slot.
+export const PALETTE = [
+  "#4fc3f7",
+  "#ffd54f",
+  "#81c784",
+  "#f48fb1",
+  "#ff8a65",
+  "#b388ff",
+  "#4dd0e1",
+  "#dce775",
+  "#f06292",
+  "#a1887f",
+  "#90caf9",
+  "#ffb74d",
+]
+
+export const REGIONS = {
+  building: { col: 30, row: 8, w: 40, h: 15 },
+  core: { col: 36, row: 11, w: 28, h: 7 },
+  cool0: { col: 16, row: 9, w: 11, h: 7 },
+  cool1: { col: 73, row: 9, w: 11, h: 7 },
+  firewall: { col: 14, row: 25, w: 72, h: 2 },
+}
+export const PORT_COLS = [38, 50, 61]
+export const PORT_ROW = 23
+
+export const BASE_HP = { firewall: 120, cool0: 60, cool1: 60, core: 150 }
+export const SHOT = { speed: 40, cooldown: 1 / 3, damage: 1 } // speed in cells/s
+export const BOT = {
+  speed: 2.4,
+  steer: 0.7,
+  reachRow: 32,
+  connLoss: 0.3,
+  freezeChance: 0.5,
+  freeze: 3,
+  spawn: { 1: 2.0, 2: 1.6, 3: 1.1 },
+}
+export const CONN = { regen: 0.06, downTime: 5, downRestore: 0.5 }
+export const TRAINING = { start: 0.1, rate: 0.005, rateCore: 0.0075 }
+export const TIMING = { countdown: 3, result: 8, reserve: 60, statusMs: 100 }
+export const AIM = { min: 0.15, max: Math.PI - 0.15 } // radians, 0 = right, π/2 = up
+
+export const hpScale = (players) => 0.6 + 0.4 * Math.max(1, players)
+
+// Same hash as the mockup: a firewall column survives while its hash is below the
+// firewall's remaining HP fraction, so gaps open in a stable, scattered pattern.
+export const firewallCellAlive = (col, fraction) => {
+  const s = Math.sin(col * 12.9898) * 43758.5453
+  return s - Math.floor(s) < fraction
+}

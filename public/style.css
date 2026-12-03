@@ -3,24 +3,22 @@
 }
 
 body {
-  font-family: "Press Start 2P", system-ui;
+  font-family: ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
   width: 100vw;
   height: 100vh;
   margin: 0;
   display: flex;
-  flex-direction: column;
   justify-content: center;
   align-items: center;
   background-color: #000;
   color: #fff;
+  overflow: hidden;
 }
 
-/* Fill the window up to 1280x720, keeping the game's aspect ratio inside it
-   (letterboxed): with "height: auto", max-height squashed the canvas whenever
-   the width was capped too, stretching the game sideways. */
+/* Fill the window, keeping the 1500x1092 grid's aspect ratio (letterboxed). */
 canvas {
-  width: min(100vw, 1280px);
-  height: min(100vh, 720px);
+  width: 100vw;
+  height: 100vh;
   object-fit: contain;
 }
 
