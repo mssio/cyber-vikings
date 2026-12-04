@@ -147,6 +147,9 @@ describe("composeScreen", () => {
     }
     expect(found).toBe(true)
     expect(allText(grid)).toContain("host: press SPACE to start")
+    // Lobby overlay ends above row 33 so joined turrets remain visible below it
+    expect(grid.get(SLOT_COLS[0], TURRET_ROW).ch).toBe("▲")
+    expect(grid.get(SLOT_COLS[0], TURRET_ROW).fg).toBe(ana.color)
   })
 
   test("turret for slot 11 drawn at col 94 row 33", () => {

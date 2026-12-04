@@ -453,7 +453,7 @@ function drawFooter(grid, state, players, online, joinUrl, qrMat) {
     grid.text(2, 39, `> ${state.fx.feed}`.slice(0, 86), COLORS.grey)
   }
 
-  if (qrMat) {
+  if (qrMat && state.game?.state !== "lobby") {
     drawCompactQr(grid, GRID.cols - 9, 38, qrMat, 7, 3)
   }
 }
@@ -469,7 +469,7 @@ function drawEndOverlay(grid, state, t, players) {
       (game.timer ?? 0) > 0
         ? Math.max(0, TIMING.result - game.timer)
         : TIMING.result
-    const decay = Math.min(1, elapsed / 2.5) * 0.55
+    const decay = Math.min(1, (elapsed + 0.5) / 2.5) * 0.55
     const ruinTick = Math.floor(t * 2)
 
     for (let y = 8; y < 23; y++) {
@@ -561,8 +561,9 @@ function drawLobbyOrCountdown(grid, state, t, players, online, joinUrl, qrMat) {
 
   const boxCol = 4
   const boxW = 92
-  const boxH = Math.min(24, Math.max(18, qrH + 4))
-  const boxRow = Math.max(12, 36 - boxH)
+  const boxH = Math.min(26, Math.max(16, qrH + 4))
+  // End at row 32 so joined players' turrets on rows 33..36 stay visible below the lobby box.
+  const boxRow = Math.max(5, TURRET_ROW - boxH)
 
   grid.fill(boxCol, boxRow, boxW, boxH, COLORS.black)
   grid.box(boxCol, boxRow, boxW, boxH, COLORS.green, "round")
