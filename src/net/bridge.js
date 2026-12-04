@@ -28,6 +28,7 @@ export function createBridge({
   url,
   statusFor,
   onRejected = () => {},
+  onReconnect = () => {},
   intervalMs = 100,
   WebSocketImpl = WebSocket,
   setInterval = globalThis.setInterval,
@@ -37,6 +38,7 @@ export function createBridge({
   let ws, retry
   let backoff = 500
   let closed = false
+  let opened = false
 
   function clearPlayers() {
     for (const id of players) engine.notify("playerLeave", { id })
@@ -48,6 +50,8 @@ export function createBridge({
     ws = socket
     socket.addEventListener("open", () => {
       backoff = 500
+      if (opened) onReconnect()
+      opened = true
     })
     socket.addEventListener("message", ({ data }) => {
       if (closed || ws !== socket) return

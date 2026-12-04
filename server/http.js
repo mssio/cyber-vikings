@@ -37,6 +37,11 @@ async function serveFile(res, root, path) {
     res.writeHead(200, {
       "content-type": mime[extname(target)] ?? "application/octet-stream",
       "content-length": info.size,
+      // Hashed bundles never change, so they can be kept; everything else (the
+      // pages above all) is checked on every load so a deploy reaches each phone.
+      "cache-control": target.includes(`${sep}assets${sep}`)
+        ? "public, max-age=31536000, immutable"
+        : "no-cache",
     })
     await pipeline(file.createReadStream({ autoClose: false }), res)
   } finally {

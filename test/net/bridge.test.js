@@ -114,3 +114,30 @@ test("a refused host key stops retrying and reports it", () => {
   expect(onRejected).toHaveBeenCalledOnce()
   expect(opened).toHaveLength(1)
 })
+
+test("reports a reconnect, not the first connection", () => {
+  const onReconnect = vi.fn()
+  const sockets2 = []
+  const second = createBridge({
+    engine,
+    url: "ws://raid/ws",
+    statusFor,
+    onReconnect,
+    WebSocketImpl: class extends EventTarget {
+      readyState = 1
+      send = vi.fn()
+      constructor() {
+        super()
+        sockets2.push(this)
+      }
+      close() {}
+    },
+  })
+  sockets2[0].dispatchEvent(new Event("open"))
+  expect(onReconnect).not.toHaveBeenCalled()
+  sockets2[0].dispatchEvent(new Event("close"))
+  vi.advanceTimersByTime(600)
+  sockets2[1].dispatchEvent(new Event("open"))
+  expect(onReconnect).toHaveBeenCalledTimes(1)
+  second.close()
+})

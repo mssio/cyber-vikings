@@ -3,6 +3,7 @@ import { createRenderer } from "@inglorious/renderer-2d/index.js"
 
 import game from "./game.ijs"
 import { createBridge } from "./net/bridge.js"
+import { isStale } from "./net/fresh.js"
 import { statusFor } from "./net/status.js"
 
 const CONFIG_RETRY_MS = 2000
@@ -26,6 +27,11 @@ if (hostKey) {
     // say so on screen.
     onRejected: () =>
       engine.notify("patch", { id: "screen", publicUrl: "", hostError: true }),
+    // The server restarted: if it was a deploy, run the new build (same URL,
+    // same key). Phones do the same and rejoin.
+    onReconnect: async () => {
+      if (await isStale("/", "main")) location.reload()
+    },
   })
   showJoinUrl()
 }

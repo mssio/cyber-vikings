@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { spawnSync } from "node:child_process"
 import { once } from "node:events"
-import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { get } from "node:http"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -69,6 +69,18 @@ test("serves join HTML and rejects traversal before URL normalization", async ()
     }).on("error", reject)
   })
   expect(status).toBe(400)
+})
+
+test("pages are revalidated; hashed bundles are cached for good", async () => {
+  await mkdir(join(distDir, "assets"))
+  await writeFile(join(distDir, "assets", "join-abc123.js"), "1")
+  await writeFile(join(distDir, "style.css"), "a{}")
+  const base = await start()
+  const cache = async (path) =>
+    (await fetch(base + path)).headers.get("cache-control")
+  expect(await cache("/join")).toBe("no-cache")
+  expect(await cache("/style.css")).toBe("no-cache")
+  expect(await cache("/assets/join-abc123.js")).toContain("immutable")
 })
 
 test("upgrades only /ws", async () => {

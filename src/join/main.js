@@ -1,11 +1,14 @@
 import "./style.css"
 
+import { isStale } from "../net/fresh.js"
 import { NAME_RE } from "../net/protocol.js"
 import { connect } from "./connection.js"
 import { ensureControllerDom, renderStatus } from "./view.js"
 
 const STORAGE_ID = "omnimind.id"
 const STORAGE_NAME = "omnimind.name"
+// Set just before a reload for a new build, so the page joins again on its own.
+const STORAGE_AUTOJOIN = "omnimind.autojoin"
 
 function randomUuidV4() {
   if (
@@ -165,6 +168,31 @@ function bindControls(controllerEl, send) {
   window.addEventListener("blur", stopFire)
 }
 
+function readSession(key) {
+  try {
+    return window.sessionStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function writeSession(key, value) {
+  try {
+    if (value === null) window.sessionStorage.removeItem(key)
+    else window.sessionStorage.setItem(key, value)
+  } catch {
+    // Private mode: the player taps JOIN again after the reload.
+  }
+}
+
+// The server was redeployed while this phone was connected: load the new page
+// and rejoin with the same id and name.
+async function reloadIfStale() {
+  if (!(await isStale("/join", "join"))) return
+  writeSession(STORAGE_AUTOJOIN, "1")
+  location.reload()
+}
+
 function boot() {
   const app = document.getElementById("app")
   if (!app) return
@@ -214,6 +242,9 @@ function boot() {
         renderStatus(controllerEl, lastStatus, connState)
       },
       onState(state) {
+        if (state === "connected" && connState === "reconnecting") {
+          reloadIfStale()
+        }
         connState = state
         renderStatus(controllerEl, lastStatus, connState)
       },
@@ -221,6 +252,11 @@ function boot() {
 
     bindControls(controllerEl, (msg) => conn?.send(msg))
   })
+
+  if (readSession(STORAGE_AUTOJOIN)) {
+    writeSession(STORAGE_AUTOJOIN, null)
+    form.requestSubmit()
+  }
 }
 
 boot()
