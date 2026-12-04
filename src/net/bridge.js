@@ -29,6 +29,7 @@ export function createBridge({
   statusFor,
   onRejected = () => {},
   onReconnect = () => {},
+  isPaused = () => false,
   intervalMs = 100,
   WebSocketImpl = WebSocket,
   setInterval = globalThis.setInterval,
@@ -94,9 +95,12 @@ export function createBridge({
   const statuses = setInterval(() => {
     if (ws.readyState !== 1 || !players.size) return
     const state = engine.getState()
+    const paused = isPaused()
     for (const id of players) {
-      const data = statusFor(state, id)
-      if (data == null) continue
+      const status = statusFor(state, id)
+      if (status == null) continue
+      // The game loop is not running: phones say so instead of looking frozen.
+      const data = paused ? { ...status, paused: true } : status
       const raw = encode({ t: "status", to: id, data })
       if (parseHostMessage(raw).ok) ws.send(raw)
     }

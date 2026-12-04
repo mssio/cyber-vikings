@@ -141,6 +141,15 @@ function resolveOverlay(status, connState) {
 
   if (!status) return null
 
+  if (status.paused) {
+    return {
+      mode: "paused",
+      title: "BIG SCREEN PAUSED",
+      body: "the game waits for the big screen",
+      sub: "its tab must stay open and visible",
+    }
+  }
+
   if (status.scene === "lobby") {
     const slotNum = typeof status.slot === "number" ? status.slot + 1 : 1
     const crewCount = status.crew ?? 1
@@ -250,7 +259,11 @@ export function renderStatus(root, status, connState = "connected") {
   const feedEl = root.querySelector("#feed")
   feedEl.textContent = status?.feed ? `> ${status.feed}` : ""
 
-  renderQuiz(root.querySelector("#quiz"), status?.quiz ?? null)
+  // While the big screen is paused, answers would not count: hide the question.
+  renderQuiz(
+    root.querySelector("#quiz"),
+    status?.paused ? null : (status?.quiz ?? null),
+  )
 
   const overlay = root.querySelector("#overlay")
   const modal = resolveOverlay(status, connState)

@@ -3,6 +3,7 @@ import { createRenderer } from "@inglorious/renderer-2d/index.js"
 
 import game from "./game.ijs"
 import { createBridge } from "./net/bridge.js"
+import { watchFrames } from "./net/frames.js"
 import { isStale } from "./net/fresh.js"
 import { statusFor } from "./net/status.js"
 
@@ -15,6 +16,7 @@ const hostKey = new URLSearchParams(location.search).get("host")
 const canvas = document.getElementById("canvas")
 const engine = new Engine(createRenderer(canvas), game)
 await engine.init()
+const frames = watchFrames(engine)
 engine.start()
 
 if (hostKey) {
@@ -32,8 +34,13 @@ if (hostKey) {
     onReconnect: async () => {
       if (await isStale("/", "main")) location.reload()
     },
+    isPaused: frames.isPaused,
   })
   showJoinUrl()
+  keepAwake()
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) keepAwake() // the lock is dropped whenever the tab hides
+  })
 }
 
 // The relay knows the public address (PUBLIC_URL, or the quick tunnel's, which
@@ -50,6 +57,16 @@ async function showJoinUrl() {
       clearInterval(timer)
       setPublicUrl(url)
     }, CONFIG_RETRY_MS)
+  }
+}
+
+// Ask the browser not to dim or sleep the display while the game runs. Needs
+// HTTPS or localhost; browsers without it just carry on.
+async function keepAwake() {
+  try {
+    await navigator.wakeLock?.request("screen")
+  } catch {
+    // Denied (e.g. low battery): nothing to do.
   }
 }
 

@@ -246,6 +246,20 @@ describe("phone controller view", () => {
     expect(panel.hidden).toBe(true)
   })
 
+  test("a paused big screen hides the question and says so", () => {
+    const root = makeRoot()
+    renderStatus(
+      root,
+      makeStatus({ scene: "breach", paused: true, quiz: recover() }),
+      "connected",
+    )
+    expect(root.querySelector("#quiz").hidden).toBe(true)
+    const overlay = root.querySelector("#overlay")
+    expect(overlay.hidden).toBe(false)
+    expect(overlay.dataset.mode).toBe("paused")
+    expect(overlay.textContent).toContain("BIG SCREEN PAUSED")
+  })
+
   test("--me color applied", () => {
     const root = makeRoot()
     renderStatus(root, makeStatus({ color: "#ffd54f" }), "connected")

@@ -141,3 +141,35 @@ test("reports a reconnect, not the first connection", () => {
   expect(onReconnect).toHaveBeenCalledTimes(1)
   second.close()
 })
+
+test("statuses say paused while the big screen's loop is not running", () => {
+  let paused = false
+  const sockets3 = []
+  const third = createBridge({
+    engine,
+    url: "ws://raid/ws",
+    statusFor: () => ({ conn: 1 }),
+    isPaused: () => paused,
+    WebSocketImpl: class extends EventTarget {
+      readyState = 1
+      send = vi.fn()
+      constructor() {
+        super()
+        sockets3.push(this)
+      }
+      close() {}
+    },
+  })
+  sockets3[0].dispatchEvent(
+    new MessageEvent("message", {
+      data: JSON.stringify({ t: "join", id, name: "Ada" }),
+    }),
+  )
+  const sent = () => JSON.parse(sockets3[0].send.mock.calls.at(-1)[0]).data
+  vi.advanceTimersByTime(100)
+  expect(sent().paused).toBeUndefined()
+  paused = true
+  vi.advanceTimersByTime(100)
+  expect(sent()).toEqual({ conn: 1, paused: true })
+  third.close()
+})

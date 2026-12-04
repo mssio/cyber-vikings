@@ -460,12 +460,14 @@ body {
   color: var(--red);
 }
 
+#overlay[data-mode="paused"] .overlay-box,
 #overlay[data-mode="hostMissing"] .overlay-box,
 #overlay[data-mode="reconnecting"] .overlay-box,
 #overlay[data-mode="full"] .overlay-box {
   border-color: var(--amber);
 }
 
+#overlay[data-mode="paused"] .overlay-title,
 #overlay[data-mode="hostMissing"] .overlay-title,
 #overlay[data-mode="reconnecting"] .overlay-title,
 #overlay[data-mode="full"] .overlay-title {
