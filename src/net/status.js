@@ -39,7 +39,7 @@ function quizFor(state, me) {
         : null,
     }
   }
-  if (game.state === "battle" && me.frozen > 0 && me.quiz) {
+  if (game.state === "battle" && me.frozen && me.quiz) {
     const question = questionById(me.quiz.q)
     if (!question) return null
     const locked = me.quiz.lock > 0
@@ -49,7 +49,6 @@ function quizFor(state, me) {
       prompt: question.prompt,
       choices: question.choices,
       lock: round(me.quiz.lock, 1),
-      left: round(me.frozen, 1),
       // After a wrong answer: the right one, while the buttons are locked.
       reveal: locked
         ? { answer: question.answer, explain: question.explain }
@@ -89,9 +88,9 @@ export function statusFor(state, id) {
     correct: me.correct ?? 0,
     rank: ranked.indexOf(me) + 1,
     crew: online.filter((p) => p.offline === null).length,
-    frozen: round(me.frozen, 1),
+    frozen: Boolean(me.frozen),
     down: round(me.down, 1),
-    fireReady: !(me.frozen > 0 || me.down > 0),
+    fireReady: !(me.frozen || me.down > 0),
     objective:
       game.state === "battle" ? (OBJECTIVES[game.phase] ?? null) : null,
     feed: fx?.feed ?? "",

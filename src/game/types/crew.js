@@ -45,7 +45,7 @@ function createPlayer(id, name, slot) {
     color: PALETTE[slot],
     conn: 1,
     dmg: 0,
-    frozen: 0,
+    frozen: false, // rate-limited: true until the player answers a question right
     down: 0,
     aim: Math.PI / 2, // where the turret points, worked out from `target`
     target: "auto", // what the phone picked: "auto" or one of TARGET_CHOICES
@@ -102,9 +102,9 @@ export const Crew = {
     if (!player) return
     const wasUp = player.conn > 0
     player.conn = Math.max(0, player.conn - BOT.connLoss)
-    if (frozen) {
-      player.frozen = BOT.freeze
-      if (!player.quiz) askQuestion(player, api)
+    if (frozen && !player.frozen) {
+      player.frozen = true
+      askQuestion(player, api)
     }
     if (wasUp && player.conn === 0) player.down = CONN.downTime
   },
@@ -114,9 +114,9 @@ export const Crew = {
     if (api.getEntity("game")?.state !== "battle") return
     const player = entity.players[id]
     const quiz = player?.quiz
-    if (!quiz || quiz.q !== q || quiz.lock > 0 || player.frozen <= 0) return
+    if (!quiz || quiz.q !== q || quiz.lock > 0 || !player.frozen) return
     if (choice === questionById(q)?.answer) {
-      player.frozen = 0
+      player.frozen = false
       player.quiz = null
       player.cli += QUIZ.recoverPoints
       player.correct += 1
@@ -141,7 +141,7 @@ export const Crew = {
     for (const player of Object.values(entity.players)) {
       player.dmg = 0
       player.conn = 1
-      player.frozen = 0
+      player.frozen = false
       player.down = 0
       player.cooldown = 0
       player.firing = false
@@ -185,10 +185,8 @@ export const Crew = {
       if (aim) player.aim = aim.angle
 
       player.cooldown = tick(player.cooldown, dt)
-      // A breach pauses the battle, so rate limits and outages wait too.
+      // A breach pauses the battle, so quiz lockouts and outages wait too.
       if (paused) continue
-      player.frozen = tick(player.frozen, dt)
-      if (player.frozen === 0) player.quiz = null
       if (player.quiz?.lock > 0) {
         player.quiz.lock = tick(player.quiz.lock, dt)
         if (player.quiz.lock === 0) askQuestion(player, api)

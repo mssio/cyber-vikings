@@ -18,8 +18,7 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)]
 const onlinePlayers = (crew) =>
   Object.values(crew?.players ?? {}).filter((p) => p.offline === null)
 
-const canFire = (p) =>
-  p.firing && p.cooldown <= 0 && p.frozen <= 0 && p.down <= 0
+const canFire = (p) => p.firing && p.cooldown <= 0 && !p.frozen && p.down <= 0
 
 const spawnInterval = (phase, online) =>
   (BOT.spawn[phase] ?? BOT.spawn[1]) / (1 + 0.1 * (Math.max(1, online) - 1))

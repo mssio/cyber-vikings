@@ -406,7 +406,7 @@ function drawPlayers(grid, state, t, players) {
     if (col === undefined) continue
 
     const isOffline = p.offline != null
-    const isFrozen = (p.frozen ?? 0) > 0
+    const isFrozen = Boolean(p.frozen)
     const isDown = (p.down ?? 0) > 0
     const disabled = isOffline || isFrozen || isDown
     const color = disabled ? COLORS.grey : p.color
@@ -438,7 +438,9 @@ function drawPlayers(grid, state, t, players) {
       if (Math.sin(t * 12) >= 0) {
         grid.center(
           TURRET_ROW + 3,
-          `RATE LIMITED ${p.frozen.toFixed(1)}s`,
+          p.quiz?.lock > 0
+            ? `LOCKED ${Math.ceil(p.quiz.lock)}s`
+            : "RATE LIMITED ?",
           COLORS.red,
           undefined,
           col,

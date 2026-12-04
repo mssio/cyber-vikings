@@ -205,7 +205,7 @@ function boot() {
       id,
       name,
       onStatus(status) {
-        const isFrozen = (status?.frozen ?? 0) > 0
+        const isFrozen = Boolean(status?.frozen)
         if (isFrozen && !wasFrozen) {
           navigator.vibrate?.(30)
         }

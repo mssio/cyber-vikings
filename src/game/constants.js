@@ -52,17 +52,16 @@ export const BOT = {
   steer: 0.7,
   reachRow: 32,
   connLoss: 0.3,
-  freezeChance: 0.5,
-  freeze: 3,
+  freezeChance: 0.5, // a frozen (rate-limited) turret stays down until its quiz is answered right
   spawn: { 1: 2.0, 2: 1.6, 3: 1.1 },
 }
 export const CONN = { regen: 0.06, downTime: 5, downRestore: 0.5 }
 export const TRAINING = { start: 0.1, rate: 0.005, rateCore: 0.006 }
 export const TIMING = { countdown: 3, reserve: 60, statusMs: 100 }
 
-// CLI questions. Rate-limited players answer one to recover; a wrong answer locks
-// the buttons for `lock` seconds, then a new question comes up.
-export const QUIZ = { lock: 2, recoverPoints: 10 }
+// CLI questions. A rate-limited player stays frozen until they answer one right;
+// a wrong answer locks them out for `lock` seconds, then a new question comes up.
+export const QUIZ = { lock: 3, recoverPoints: 10 }
 // The breach between phases: everyone answers one question while the battle
 // pauses (`ask` s at most), then the answer shows for `reveal` s. If most of the
 // answering crew is right, the next objective loses `bonus` of its max HP.

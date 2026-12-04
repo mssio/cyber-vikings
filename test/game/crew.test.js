@@ -227,7 +227,7 @@ describe("aim and fire", () => {
 })
 
 describe("connection", () => {
-  test("playerHit {frozen:true} freezes 3 s and costs 0.3 conn", () => {
+  test("playerHit {frozen:true} freezes until a right answer and costs 0.3 conn", () => {
     // given
     join(game, 1)
     // when
@@ -235,17 +235,16 @@ describe("connection", () => {
     // then
     const p = player(game, IDS[0])
     expect(p.conn).toBeCloseTo(0.7, 2)
-    game.check(p.frozen > 2.9 && p.frozen <= 3, "frozen for 3 s")
-    game.advance(2.8)
-    game.check(player(game, IDS[0]).frozen > 0, "still frozen before 3 s")
-    game.advance(0.3)
-    game.check(player(game, IDS[0]).frozen === 0, "thawed after 3 s")
+    game.check(p.frozen === true, "frozen")
+    game.check(p.quiz !== null, "with a question to answer")
+    game.advance(30)
+    game.check(player(game, IDS[0]).frozen === true, "no timer thaws it")
   })
 
   test("playerHit {frozen:false} only costs conn", () => {
     join(game, 1)
     game.notify("playerHit", { id: IDS[0], frozen: false }).step()
-    game.check(player(game, IDS[0]).frozen === 0, "not frozen")
+    game.check(player(game, IDS[0]).frozen === false, "not frozen")
     expect(player(game, IDS[0]).conn).toBeCloseTo(0.7, 2)
   })
 
@@ -306,7 +305,7 @@ describe("scoring and rounds", () => {
     const p = player(game, IDS[0])
     game.check(p.dmg === 0, "damage reset")
     game.check(p.conn === 1, "conn reset")
-    game.check(p.frozen === 0 && p.down === 0, "no freeze or down")
+    game.check(p.frozen === false && p.down === 0, "no freeze or down")
     game.check(p.firing === false, "not firing")
     game.check(p.slot === 0, "slot kept")
   })

@@ -43,11 +43,8 @@ describe("statusFor", () => {
       objective: "FIREWALL",
       feed: "P1 deleted a bot",
     })
-    game.check(s.frozen > 2.8 && s.frozen <= 3, "frozen seconds left")
-    game.check(
-      Math.round(s.frozen * 10) / 10 === s.frozen,
-      "frozen has one decimal",
-    )
+    game.check(s.frozen === true, "rate-limited")
+    game.check(s.quiz?.kind === "recover", "with its question")
   })
 
   test("conn is rounded to 2 decimals", () => {
@@ -63,7 +60,7 @@ describe("statusFor", () => {
     startBattle(game, 1)
     const s = status(IDS[0])
     game.check(s.fireReady === true, "ready")
-    game.check(s.frozen === 0 && s.down === 0, "no timers")
+    game.check(s.frozen === false && s.down === 0, "no timers")
   })
 
   test("a down player is not ready and shows its countdown", () => {

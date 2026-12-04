@@ -171,7 +171,7 @@ describe("composeScreen", () => {
 
   test("frozen turret is ■ and shows RATE LIMITED", () => {
     const grid = new Grid(GRID.cols, GRID.rows)
-    const p = makePlayer({ id: "p0", name: "ANA", slot: 5, frozen: 2.4 })
+    const p = makePlayer({ id: "p0", name: "ANA", slot: 5, frozen: true })
     const state = makeState({
       crew: { players: { p0: p } },
     })
@@ -179,7 +179,7 @@ describe("composeScreen", () => {
     composeScreen(grid, state, 0)
 
     expect(grid.get(SLOT_COLS[5], TURRET_ROW).ch).toBe("■")
-    expect(rowText(grid, TURRET_ROW + 3)).toContain("RATE LIMITED 2.4s")
+    expect(rowText(grid, TURRET_ROW + 3)).toContain("RATE LIMITED ?")
   })
 
   test("phase 1 firewall row 25 has cells; firewall hp 0 has none", () => {

@@ -53,7 +53,7 @@ describe("phone controller view", () => {
     const root = makeRoot()
     renderStatus(
       root,
-      makeStatus({ frozen: 2.3, fireReady: false }),
+      makeStatus({ frozen: true, fireReady: false }),
       "connected",
     )
 
@@ -61,7 +61,7 @@ describe("phone controller view", () => {
     expect(overlay.hidden).toBe(false)
     expect(overlay.dataset.mode).toBe("rate-limited")
     expect(overlay.textContent).toContain("!! RATE LIMITED !!")
-    expect(overlay.textContent).toContain("retry in 2.3s")
+    expect(overlay.textContent).toContain("answer a question to recover")
     expect(overlay.textContent).toContain("HTTP 429")
   })
 
@@ -155,7 +155,6 @@ describe("phone controller view", () => {
     prompt: "which command lists every process?",
     choices: ["ls", "ps aux", "cd /proc", "chmod"],
     lock: 0,
-    left: 2.4,
     reveal: null,
     ...extra,
   })

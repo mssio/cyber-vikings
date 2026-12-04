@@ -2,7 +2,7 @@ import { createGame } from "@inglorious/engine/test.js"
 import { beforeEach, describe, expect, test } from "vitest"
 
 import gameConfig from "@/game.ijs"
-import { BOT, BREACH, QUIZ } from "@/game/constants.js"
+import { BREACH, QUIZ } from "@/game/constants.js"
 import { questionById, QUESTIONS } from "@/game/questions.js"
 import { leaderboard } from "@/game/score.js"
 import { statusFor } from "@/net/status.js"
@@ -73,38 +73,52 @@ describe("rate-limited: answer to recover", () => {
     const { q } = player(game, IDS[0]).quiz
     answer(IDS[0], q, questionById(q).answer)
     const me = player(game, IDS[0])
-    game.check(me.frozen === 0, "unfrozen")
+    game.check(me.frozen === false, "unfrozen")
     game.check(me.quiz === null, "question gone")
     game.check(me.cli === QUIZ.recoverPoints, "points")
     game.check(me.correct === 1, "counted right")
   })
 
-  test("a wrong answer locks for 2 s, shows the answer, then a new question", () => {
+  test("a wrong answer locks for 3 s, shows the answer, then a new question", () => {
     startBattle(game, 1)
     freeze()
     const { q } = player(game, IDS[0]).quiz
     // when
     answer(IDS[0], q, wrongFor(q))
     // then
-    game.check(player(game, IDS[0]).frozen > 0, "still frozen")
+    game.check(player(game, IDS[0]).frozen === true, "still frozen")
     const locked = statusFor(game.state(), IDS[0]).quiz
-    game.check(locked.lock > 1.9, "locked for 2 s")
+    game.check(locked.lock > 2.9, "locked for 3 s")
     game.check(locked.reveal?.answer === questionById(q).answer, "shows it")
     // mashing during the lock does nothing, even the right answer
     answer(IDS[0], q, questionById(q).answer)
-    game.check(player(game, IDS[0]).frozen > 0, "locked answers are ignored")
+    game.check(player(game, IDS[0]).frozen, "locked answers are ignored")
     // after the lock: a different question, open again
     game.advance(QUIZ.lock + 0.05)
     const next = player(game, IDS[0]).quiz
     game.check(next.q !== q && next.lock === 0, "a new question")
   })
 
-  test("never answering right still thaws when the freeze runs out", () => {
+  test("only a right answer thaws: wrong answers just cost 3 s each", () => {
     startBattle(game, 1)
     freeze()
-    game.advance(BOT.freeze + 0.1)
-    game.check(player(game, IDS[0]).frozen === 0, "thawed")
-    game.check(player(game, IDS[0]).quiz === null, "no question left")
+    for (let i = 0; i < 3; i++) {
+      const { q } = player(game, IDS[0]).quiz
+      answer(IDS[0], q, wrongFor(q))
+      game.advance(QUIZ.lock + 0.05)
+    }
+    game.check(player(game, IDS[0]).frozen === true, "still rate-limited")
+    const { q } = player(game, IDS[0]).quiz
+    answer(IDS[0], q, questionById(q).answer)
+    game.check(player(game, IDS[0]).frozen === false, "thawed by the answer")
+  })
+
+  test("a second freeze while frozen keeps the same question", () => {
+    startBattle(game, 1)
+    freeze()
+    const { q } = player(game, IDS[0]).quiz
+    freeze()
+    game.check(player(game, IDS[0]).quiz.q === q, "same question")
   })
 
   test("answers to a stale question are ignored", () => {
@@ -112,7 +126,7 @@ describe("rate-limited: answer to recover", () => {
     freeze()
     const stale = QUESTIONS.find((x) => x.id !== player(game, IDS[0]).quiz.q)
     answer(IDS[0], stale.id, stale.answer)
-    game.check(player(game, IDS[0]).frozen > 0, "still frozen")
+    game.check(player(game, IDS[0]).frozen === true, "still frozen")
   })
 })
 

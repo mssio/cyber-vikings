@@ -178,11 +178,11 @@ function resolveOverlay(status, connState) {
   // A question takes the screen instead of the overlay.
   if (status.quiz) return null
 
-  if ((status.frozen ?? 0) > 0) {
+  if (status.frozen) {
     return {
       mode: "rate-limited",
       title: "!! RATE LIMITED !!",
-      body: `retry in ${status.frozen.toFixed(1)}s`,
+      body: "answer a question to recover",
       sub: "HTTP 429",
     }
   }
@@ -270,7 +270,7 @@ function quizNote(quiz) {
   if (quiz.kind === "recover") {
     if (quiz.reveal)
       return ["✗ wrong — retry in " + Math.ceil(quiz.lock) + "s", "bad"]
-    return [`answer right to recover · thaws in ${quiz.left.toFixed(1)}s`, ""]
+    return ["answer right to get your turret back", ""]
   }
   if (quiz.reveal) {
     return quiz.reveal.success
