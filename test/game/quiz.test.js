@@ -53,6 +53,9 @@ describe("question bank", () => {
       expect(new Set(q.choices).size, q.id).toBe(4)
       expect([0, 1, 2, 3]).toContain(q.answer)
       expect(q.explain.length, q.id).toBeLessThanOrEqual(44)
+      // read at a glance, mid-battle
+      expect(q.prompt.length, q.id).toBeLessThanOrEqual(30)
+      for (const c of q.choices) expect(c.length, q.id).toBeLessThanOrEqual(16)
     }
   })
 })

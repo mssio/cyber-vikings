@@ -286,7 +286,7 @@ describe("composeScreen", () => {
     composeScreen(grid, ask, 0)
     let text = allText(grid)
     expect(text).toContain("FIREWALL BREACHED")
-    expect(text).toContain("which command lists every process")
+    expect(text).toContain("list running processes?")
     expect(text).toContain("[B] ps aux")
     expect(text).toContain("answered 0/1")
 
