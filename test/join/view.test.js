@@ -130,6 +130,123 @@ describe("phone controller view", () => {
     expect(overlay.textContent).toContain("60")
   })
 
+  test("the end screen shows the phone's score and rank", () => {
+    const root = makeRoot()
+    renderStatus(
+      root,
+      makeStatus({
+        scene: "win",
+        dmg: 80,
+        score: 125,
+        correct: 2,
+        rank: 1,
+        crew: 3,
+      }),
+      "connected",
+    )
+    const text = root.querySelector("#overlay").textContent
+    expect(text).toContain("#1 of 3 · score 125")
+    expect(text).toContain("2 right answers")
+  })
+
+  const recover = (extra = {}) => ({
+    kind: "recover",
+    q: "ps",
+    prompt: "which command lists every process?",
+    choices: ["ls", "ps aux", "cd /proc", "chmod"],
+    lock: 0,
+    left: 2.4,
+    reveal: null,
+    ...extra,
+  })
+
+  test("rate-limited with a question: the question replaces the overlay", () => {
+    const root = makeRoot()
+    renderStatus(
+      root,
+      makeStatus({ frozen: 2.4, fireReady: false, quiz: recover() }),
+      "connected",
+    )
+    const quiz = root.querySelector("#quiz")
+    expect(quiz.hidden).toBe(false)
+    expect(root.querySelector("#overlay").hidden).toBe(true)
+    expect(quiz.dataset.q).toBe("ps")
+    expect(quiz.textContent).toContain("RATE LIMITED")
+    expect(quiz.textContent).toContain("which command lists every process?")
+    const buttons = [...quiz.querySelectorAll(".quiz-choice")]
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      "ls",
+      "ps aux",
+      "cd /proc",
+      "chmod",
+    ])
+    expect(buttons.every((b) => !b.disabled)).toBe(true)
+  })
+
+  test("a wrong answer locks the buttons and shows the right one", () => {
+    const root = makeRoot()
+    const quiz = recover({
+      lock: 1.6,
+      reveal: { answer: 1, explain: "ps aux: list every running process" },
+    })
+    renderStatus(root, makeStatus({ frozen: 2.4, quiz }), "connected")
+    const panel = root.querySelector("#quiz")
+    const buttons = [...panel.querySelectorAll(".quiz-choice")]
+    expect(buttons.every((b) => b.disabled)).toBe(true)
+    expect(buttons[1].classList.contains("right")).toBe(true)
+    expect(panel.textContent).toContain("wrong — retry in 2s")
+    expect(panel.textContent).toContain("ps aux: list every running process")
+  })
+
+  test("a breach question locks once answered and shows the result", () => {
+    const root = makeRoot()
+    const breach = {
+      kind: "breach",
+      q: "ps",
+      prompt: "which command lists every process?",
+      choices: ["ls", "ps aux", "cd /proc", "chmod"],
+      picked: null,
+      left: 6.2,
+      reveal: null,
+    }
+    renderStatus(
+      root,
+      makeStatus({ scene: "breach", quiz: breach }),
+      "connected",
+    )
+    const panel = root.querySelector("#quiz")
+    expect(panel.textContent).toContain("BREACH · 7s")
+    expect(panel.querySelector(".quiz-choice").disabled).toBe(false)
+
+    renderStatus(
+      root,
+      makeStatus({ scene: "breach", quiz: { ...breach, picked: 1 } }),
+      "connected",
+    )
+    expect(panel.querySelector(".quiz-choice").disabled).toBe(true)
+    expect(panel.querySelectorAll(".quiz-choice")[1].classList).toContain(
+      "picked",
+    )
+
+    const reveal = {
+      answer: 1,
+      explain: "ps aux: list every running process",
+      success: true,
+    }
+    renderStatus(
+      root,
+      makeStatus({
+        scene: "breach",
+        quiz: { ...breach, picked: 1, left: 0, reveal },
+      }),
+      "connected",
+    )
+    expect(panel.textContent).toContain("CREW BREACHED")
+
+    renderStatus(root, makeStatus({ quiz: null }), "connected")
+    expect(panel.hidden).toBe(true)
+  })
+
   test("--me color applied", () => {
     const root = makeRoot()
     renderStatus(root, makeStatus({ color: "#ffd54f" }), "connected")

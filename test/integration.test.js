@@ -43,8 +43,13 @@ test.each([1, 4, 8])(
     const FRAMES = 6
     const STEP = FRAMES * 0.016 // the test helper steps 16 ms frames
     let elapsed = 0
-    while (game.entity("game").state === "battle" && elapsed < 240) {
-      phaseTimes[game.entity("game").phase] += STEP
+    const fighting = () =>
+      ["battle", "breach"].includes(game.entity("game").state)
+    while (fighting() && elapsed < 300) {
+      // Only battle time counts: a breach pauses the fight between phases.
+      if (game.entity("game").state === "battle") {
+        phaseTimes[game.entity("game").phase] += STEP
+      }
       game.notify("patch", { id: "combat", bots: [] })
       game.step(FRAMES)
       elapsed += STEP

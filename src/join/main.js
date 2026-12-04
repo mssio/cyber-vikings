@@ -121,6 +121,25 @@ function bindControls(controllerEl, send) {
     })
   }
 
+  // Tap an answer: the host checks it. Locked right away so a tap can't repeat.
+  const quiz = controllerEl.querySelector("#quiz")
+  for (const button of controllerEl.querySelectorAll(".quiz-choice")) {
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault()
+      if (button.disabled || !quiz.dataset.q) return
+      for (const other of controllerEl.querySelectorAll(".quiz-choice")) {
+        other.disabled = true
+      }
+      button.classList.add("picked")
+      send({
+        t: "answer",
+        q: quiz.dataset.q,
+        choice: Number(button.dataset.index),
+      })
+      navigator.vibrate?.(15)
+    })
+  }
+
   let firing = false
   const startFire = (event) => {
     event.preventDefault()

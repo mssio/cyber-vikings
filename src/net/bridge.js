@@ -14,6 +14,9 @@ function notifyInput(engine, id, msg) {
     case "special":
       engine.notify("playerSpecial", { id })
       break
+    case "answer":
+      engine.notify("playerAnswer", { id, q: msg.q, choice: msg.choice })
+      break
     case "vote":
       engine.notify("playerVote", { id, option: msg.option })
       break

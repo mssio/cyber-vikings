@@ -1,5 +1,7 @@
-// The round: lobby → countdown → battle → win/lose → lobby. The game entity holds the
-// scene in `state`, the TRAINING RUN bar in `training` and the boss phase in `phase`.
+// The round: lobby → countdown → battle ⇄ breach → win/lose → (host) lobby. The game
+// entity holds the scene in `state`, the TRAINING RUN bar in `training` and the boss
+// phase in `phase`. A breach pauses the battle between phases (see quiz.js); the
+// win/lose leaderboard stays up until the host presses Space or Enter.
 
 import { fsm } from "@inglorious/store/fsm"
 
@@ -16,10 +18,10 @@ function enterLobby(entity, api) {
   api.notify("lobbyEnter")
 }
 
+// `timer` counts up here: seconds since the result, for the end screen's animation.
 const showResult = {
-  update(entity, dt, api) {
-    entity.timer = Math.max(0, entity.timer - dt)
-    if (entity.timer === 0) enterLobby(entity, api)
+  update(entity, dt) {
+    entity.timer += dt
   },
   roundStart(entity, _, api) {
     enterLobby(entity, api)
@@ -56,10 +58,20 @@ export const Game = [
       phaseChange(entity, { phase } = {}) {
         if ([1, 2, 3].includes(phase)) entity.phase = phase
       },
+      breachStart(entity) {
+        entity.state = "breach"
+      },
       roundEnd(entity, { result } = {}) {
         if (result !== "win" && result !== "lose") return
         entity.state = result
-        entity.timer = TIMING.result
+        entity.timer = 0
+      },
+    },
+
+    // Bots, shots and the TRAINING RUN bar all hold still while the crew answers.
+    breach: {
+      breachEnd(entity) {
+        entity.state = "battle"
       },
     },
 

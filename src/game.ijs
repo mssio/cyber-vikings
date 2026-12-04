@@ -10,6 +10,7 @@ import { Boss } from "./game/types/boss.js"
 import { Combat } from "./game/types/combat.js"
 import { Crew } from "./game/types/crew.js"
 import { Game } from "./game/types/director.js"
+import { Quiz } from "./game/types/quiz.js"
 
 const [WIDTH, HEIGHT] = GAME_SIZE
 
@@ -22,6 +23,7 @@ export default {
     Crew,
     Boss,
     Combat,
+    Quiz,
     Fx,
     Screen,
   },
@@ -57,6 +59,9 @@ export default {
       nextId: 1,
       fired: 0,
     },
+
+    // The breach question between phases, and every question asked this round.
+    quiz: { type: "Quiz", breach: null, asked: [] },
 
     fx: {
       type: "Fx",

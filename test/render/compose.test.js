@@ -8,6 +8,7 @@ import {
   SLOT_COLS,
   TURRET_ROW,
 } from "@/game/constants.js"
+import { QUESTIONS } from "@/game/questions.js"
 import { composeScreen } from "@/game/render/compose.js"
 import { Grid } from "@/game/render/grid.js"
 import { Screen } from "@/game/render/screen.js"
@@ -73,6 +74,7 @@ function makeState(overrides = {}) {
       feed: "",
       ...overrides.fx,
     },
+    quiz: { breach: null, asked: [], ...overrides.quiz },
     screen: {
       type: "Screen",
       position: [0, 1092, 0],
@@ -222,13 +224,20 @@ describe("composeScreen", () => {
     expect(coreRow).toContain("[██████████··········]")
   })
 
-  test("win shows THE CREW WINS and MVP of highest dmg", () => {
+  test("win shows THE CREW WINS and the leaderboard by score", () => {
     const grid = new Grid(GRID.cols, GRID.rows)
     const state = makeState({
       game: { state: "win", timer: 5, training: 0.64 },
       crew: {
         players: {
-          a: makePlayer({ id: "a", name: "ANA", slot: 0, dmg: 40 }),
+          a: makePlayer({
+            id: "a",
+            name: "ANA",
+            slot: 0,
+            dmg: 40,
+            cli: 70,
+            correct: 3,
+          }),
           b: makePlayer({ id: "b", name: "ZED", slot: 11, dmg: 95 }),
         },
       },
@@ -240,8 +249,58 @@ describe("composeScreen", () => {
     expect(text).toContain("OMNIMIND-9 IS OFFLINE")
     expect(text).toContain("THE CREW WINS")
     expect(text).toContain("training halted at 64%")
-    expect(text).toContain("MVP: ZED")
-    expect(text).toContain("95 dmg")
+    expect(text).toContain("LEADERBOARD")
+    // ANA: 40 dmg + 70 CLI = 110 beats ZED's 95
+    const ana = text.indexOf(" 1 ANA")
+    const zed = text.indexOf(" 2 ZED")
+    expect(ana).toBeGreaterThan(-1)
+    expect(zed).toBeGreaterThan(ana)
+    expect(text).toContain("★ MVP")
+    expect(text).toContain("press SPACE for the lobby")
+    expect(text).not.toContain("next raid in")
+  })
+
+  test("the end screen recaps the commands that came up", () => {
+    const grid = new Grid(GRID.cols, GRID.rows)
+    const state = makeState({
+      game: { state: "lose", timer: 2, training: 1 },
+      quiz: { breach: null, asked: ["ps", "chmod"] },
+    })
+    composeScreen(grid, state, 0)
+    const text = allText(grid)
+    expect(text).toContain("MAN PAGE")
+    expect(text).toContain("ps aux: list every running process")
+    expect(text).toContain("chmod +x FILE: make a file executable")
+  })
+
+  test("a breach shows the terminal question, then the answer", () => {
+    const grid = new Grid(GRID.cols, GRID.rows)
+    const ask = makeState({
+      game: { state: "breach", phase: 2 },
+      crew: { players: { a: makePlayer({ id: "a", name: "ANA", slot: 0 }) } },
+      quiz: {
+        asked: ["ps"],
+        breach: { q: "ps", t: 2, stage: "ask", answers: {}, result: null },
+      },
+    })
+    composeScreen(grid, ask, 0)
+    let text = allText(grid)
+    expect(text).toContain("FIREWALL BREACHED")
+    expect(text).toContain("which command lists every process")
+    expect(text).toContain("[B] ps aux")
+    expect(text).toContain("answered 0/1")
+
+    ask.quiz.breach = {
+      ...ask.quiz.breach,
+      stage: "reveal",
+      result: { success: true, right: 1, answered: 1, fastest: "a" },
+    }
+    composeScreen(grid, ask, 0)
+    text = allText(grid)
+    expect(text).toContain("▶ [B] ps aux")
+    expect(text).toContain("CREW BREACHED: 1/1 right")
+    expect(text).toContain("ps aux: list every running process")
+    expect(text).toContain("fastest: ANA")
   })
 
   test("lose shows HAS FINISHED TRAINING", () => {
@@ -283,7 +342,7 @@ describe("composeScreen", () => {
 
   test("compose never writes outside the grid across 50 random states", () => {
     const grid = new Grid(GRID.cols, GRID.rows)
-    const scenes = ["lobby", "countdown", "battle", "win", "lose"]
+    const scenes = ["lobby", "countdown", "battle", "breach", "win", "lose"]
 
     for (let i = 0; i < 50; i++) {
       const players = {}
@@ -310,6 +369,21 @@ describe("composeScreen", () => {
           phase: (i % 3) + 1,
         },
         crew: { players },
+        quiz: {
+          asked: QUESTIONS.slice(0, i % 40).map((q) => q.id),
+          breach: {
+            q: QUESTIONS[i % QUESTIONS.length].id,
+            t: (i * 0.9) % 12,
+            stage: i % 2 ? "ask" : "reveal",
+            answers: { p0: { choice: i % 4, t: 1 } },
+            result: {
+              success: i % 3 === 0,
+              right: 1,
+              answered: 2,
+              fastest: "p1",
+            },
+          },
+        },
         boss: {
           hp: {
             firewall: i % 2 ? 60 : 0,

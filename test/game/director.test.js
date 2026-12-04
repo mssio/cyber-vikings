@@ -88,7 +88,8 @@ describe("battle", () => {
     game.check(director().state === "lose", "training finished")
     game.check(director().training === 1, "the bar is full")
     expect(events(game, "roundEnd")).toEqual([{ result: "lose" }])
-    game.check(director().timer > 7.9, "the result shows for 8 s")
+    game.advance(60)
+    game.check(director().state === "lose", "the leaderboard stays up")
   })
 
   test("empty crew still loses on training", () => {
@@ -98,8 +99,8 @@ describe("battle", () => {
       .notify("playerLeave", { id: IDS[1] })
     game.advance(185)
     game.check(director().state === "lose", "an empty crew loses")
-    game.advance(9)
-    game.check(director().state === "lobby", "and returns to the lobby")
+    game.advance(30)
+    game.check(director().state === "lose", "and stays on the leaderboard")
   })
 
   test("phaseChange sets the phase", () => {
@@ -125,7 +126,6 @@ describe("battle", () => {
     startBattle(game, 1)
     win()
     game.check(director().state === "win", "the crew wins")
-    game.check(director().timer > 7.9, "the result shows for 8 s")
   })
 
   test("only the first result counts", () => {
@@ -139,14 +139,22 @@ describe("battle", () => {
 })
 
 describe("result", () => {
-  test("result returns to lobby after 8 s", () => {
+  test("the result never moves on by itself", () => {
+    startBattle(game, 1)
+    win()
+    game.advance(120)
+    game.check(director().state === "win", "the leaderboard is still up")
+    game.check(events(game, "lobbyEnter").length === 0, "no auto lobby")
+    game.check(events(game, "battleStart").length === 1, "no auto retry")
+  })
+
+  test("roundStart on the result goes back to the lobby, crew kept", () => {
     // given
     startBattle(game, 2)
     win()
+    game.advance(20)
     // when
-    game.advance(7.8)
-    game.check(director().state === "win", "the result is still up")
-    game.advance(0.3)
+    game.notify("roundStart").step()
     // then
     const d = director()
     game.check(d.state === "lobby", "back in the lobby")
@@ -169,8 +177,8 @@ describe("result", () => {
   test("a new round can start after the lobby", () => {
     startBattle(game, 1)
     win()
-    game.advance(8.1)
-    game.notify("roundStart").step()
+    game.notify("roundStart").step() // the host leaves the leaderboard
+    game.notify("roundStart").step() // and starts the next raid
     game.advance(3.1)
     game.check(director().state === "battle", "a second round")
     game.check(

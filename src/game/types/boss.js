@@ -47,8 +47,20 @@ export const Boss = {
     if (targets.some((key) => entity.hp[key] > 0)) return
     if (game.phase < LAST_PHASE) {
       api.notify("phaseChange", { phase: game.phase + 1 })
+      api.notify("breachStart")
     } else {
       api.notify("roundEnd", { result: "win" })
+    }
+  },
+
+  // The crew won a breach: the next objective starts already damaged.
+  breachBonus(entity, { fraction } = {}, api) {
+    const game = api.getEntity("game")
+    if (!Number.isFinite(fraction) || fraction <= 0) return
+    for (const key of PHASE_TARGETS[game?.phase] ?? []) {
+      const cut = Math.round(entity.max[key] * fraction)
+      entity.hp[key] = Math.max(1, entity.hp[key] - cut)
+      entity.flash[key] = FLASH
     }
   },
 

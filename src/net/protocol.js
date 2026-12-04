@@ -9,6 +9,8 @@ export const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 const MAX_OPTION_LENGTH = 16
+const QUESTION_ID_RE = /^[a-z0-9-]{1,24}$/
+const ANSWER_CHOICES = 4
 export const TARGETS = ["firewall", "cool0", "cool1", "core", "defend"]
 const encoder = new TextEncoder()
 
@@ -46,6 +48,14 @@ const PHONE = {
       : fail("bad aim"),
   target: ({ which }) =>
     TARGETS.includes(which) ? pass({ t: "target", which }) : fail("bad target"),
+  answer: ({ q, choice }) =>
+    typeof q === "string" &&
+    QUESTION_ID_RE.test(q) &&
+    Number.isInteger(choice) &&
+    choice >= 0 &&
+    choice < ANSWER_CHOICES
+      ? pass({ t: "answer", q, choice })
+      : fail("bad answer"),
   fire: ({ on }) =>
     typeof on === "boolean" ? pass({ t: "fire", on }) : fail("bad fire"),
   special: () => pass({ t: "special" }),

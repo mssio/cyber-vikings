@@ -19,6 +19,7 @@ describe("phone protocol", () => {
     { t: "aim", a: 1.2 },
     { t: "fire", on: true },
     { t: "target", which: "cool1" },
+    { t: "answer", q: "ps", choice: 1 },
     { t: "special" },
     { t: "vote", option: "OVERHEAT" },
     { t: "ping" },
@@ -39,6 +40,18 @@ describe("phone protocol", () => {
     ["non-v4 id", JSON.stringify({ t: "hello", id: "1234", name: "Ana" })],
     ["array", "[1,2]"],
     ["unknown target", JSON.stringify({ t: "target", which: "toString" })],
+    [
+      "answer out of range",
+      JSON.stringify({ t: "answer", q: "ps", choice: 4 }),
+    ],
+    ["negative answer", JSON.stringify({ t: "answer", q: "ps", choice: -1 })],
+    [
+      "fractional answer",
+      JSON.stringify({ t: "answer", q: "ps", choice: 1.5 }),
+    ],
+    ["string answer", JSON.stringify({ t: "answer", q: "ps", choice: "1" })],
+    ["answer without question", JSON.stringify({ t: "answer", choice: 1 })],
+    ["odd question id", JSON.stringify({ t: "answer", q: "<b>", choice: 1 })],
     ["prototype type", JSON.stringify({ t: "toString" })],
   ])("rejects %s", (_, raw) => {
     expect(parsePhoneMessage(raw).ok).toBe(false)

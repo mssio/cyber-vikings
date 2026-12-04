@@ -46,6 +46,7 @@ test("maps each relay message to its engine event", () => {
     { t: "fire", on: true },
     { t: "special" },
     { t: "vote", option: "OVERHEAT" },
+    { t: "answer", q: "ps", choice: 2 },
   ])
     receive({ t: "input", id, msg })
   receive({ t: "leave", id })
@@ -56,6 +57,7 @@ test("maps each relay message to its engine event", () => {
     ["turretFire", { id, on: true }],
     ["playerSpecial", { id }],
     ["playerVote", { id, option: "OVERHEAT" }],
+    ["playerAnswer", { id, q: "ps", choice: 2 }],
     ["playerLeave", { id }],
   ])
 })

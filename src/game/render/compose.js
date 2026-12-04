@@ -1,4 +1,5 @@
 import {
+  BREACH,
   CELL,
   firewallCellAlive,
   GRID,
@@ -6,9 +7,10 @@ import {
   PORT_COLS,
   REGIONS,
   SLOT_COLS,
-  TIMING,
   TURRET_ROW,
 } from "../constants.js"
+import { questionById } from "../questions.js"
+import { leaderboard, scoreOf } from "../score.js"
 import { drawCompactQr, drawQr, qrMatrix } from "./qr.js"
 
 export const COLORS = {
@@ -66,11 +68,20 @@ const hash = (x) => {
   return s - Math.floor(s)
 }
 
-function getMvp(players) {
-  if (!players.length) return null
-  return [...players].sort(
-    (a, b) => (b.dmg ?? 0) - (a.dmg ?? 0) || (a.slot ?? 0) - (b.slot ?? 0),
-  )[0]
+// Splits text into lines of at most `width` characters, on spaces.
+function wrap(text, width) {
+  const lines = []
+  let line = ""
+  for (const word of String(text).split(/\s+/)) {
+    if (line && line.length + 1 + word.length > width) {
+      lines.push(line)
+      line = word
+    } else {
+      line = line ? `${line} ${word}` : word
+    }
+  }
+  if (line) lines.push(line)
+  return lines
 }
 
 function drawHeader(grid, state, t, fracs) {
@@ -489,20 +500,91 @@ function drawFooter(grid, state, players, online, joinUrl, qrMat) {
   }
 }
 
+const LETTERS = "ABCD"
+
+// The breach: OMNIMIND's terminal asks the crew one question; phones answer it.
+function drawBreach(grid, state, t, players) {
+  const breach = state.quiz?.breach
+  if (state.game?.state !== "breach" || !breach) return
+  const question = questionById(breach.q)
+  if (!question) return
+
+  const x = 12
+  const w = 76
+  const y = 4
+  const h = 26
+  const reveal = breach.stage === "reveal"
+  grid.fill(x, y, w, h, COLORS.black)
+  grid.box(x, y, w, h, COLORS.amber, "double")
+
+  grid.text(x + 2, y + 1, "root@omnimind-9:~# ./breach --crew", COLORS.green)
+  const left = Math.max(0, Math.ceil(BREACH.ask - breach.t))
+  const clock = reveal ? "RESULT" : `${left}s`
+  grid.text(x + w - 2 - clock.length, y + 1, clock, COLORS.amber)
+  const fallen = state.game.phase === 3 ? "COOLING" : "FIREWALL"
+  grid.center(
+    y + 3,
+    `▼ ${fallen} BREACHED ▼  answer on your phone`,
+    Math.sin(t * 8) >= 0 ? COLORS.amber : COLORS.white,
+  )
+
+  wrap(`$ ${question.prompt}`, w - 6)
+    .slice(0, 3)
+    .forEach((line, i) => grid.text(x + 3, y + 5 + i, line, COLORS.white))
+
+  question.choices.forEach((choice, i) => {
+    const row = y + 9 + i * 2
+    const right = reveal && i === question.answer
+    const color = reveal ? (right ? COLORS.green : COLORS.dim) : COLORS.cyan
+    const label = `[${LETTERS[i]}] ${choice}`.slice(0, w - 10)
+    grid.text(x + 5, row, right ? `▶ ${label}` : `  ${label}`, color)
+  })
+
+  const online = players.filter((p) => p.offline == null)
+  const answered = Object.keys(breach.answers).length
+  const row = y + 18
+  if (!reveal) {
+    const f = clamp01(1 - breach.t / BREACH.ask)
+    grid.text(x + 3, row, `answered ${answered}/${online.length}`, COLORS.amber)
+    grid.text(x + 24, row, bar(46, f), COLORS.amber)
+    grid.text(
+      x + 3,
+      row + 2,
+      `crew majority right → the next target takes ${Math.round(BREACH.bonus * 100)}% damage`,
+      COLORS.grey,
+    )
+    grid.text(
+      x + 3,
+      row + 3,
+      "fastest right answers score the most",
+      COLORS.grey,
+    )
+    return
+  }
+
+  const result = breach.result ?? {}
+  const verdict = result.success
+    ? `✓ CREW BREACHED: ${result.right}/${result.answered} right → next target -${Math.round(BREACH.bonus * 100)}%`
+    : `✗ BREACH FAILED: ${result.right ?? 0}/${result.answered ?? 0} right`
+  grid.text(x + 3, row, verdict, result.success ? COLORS.green : COLORS.red)
+  grid.text(x + 3, row + 2, `man: ${question.explain}`, COLORS.cyan)
+  const fastest = players.find((p) => p.id === result.fastest)
+  if (fastest) {
+    grid.text(x + 3, row + 4, `fastest: ${fastest.name}`, fastest.color)
+  }
+}
+
+// Win or lose: the leaderboard and the round's man page recap, until the host
+// presses Space for the lobby.
 function drawEndOverlay(grid, state, t, players) {
   const { game } = state
   if (game.state !== "win" && game.state !== "lose") return
+  const win = game.state === "win"
 
-  const mvp = getMvp(players)
-
-  if (game.state === "win") {
-    const elapsed =
-      (game.timer ?? 0) > 0
-        ? Math.max(0, TIMING.result - game.timer)
-        : TIMING.result
-    const decay = Math.min(1, (elapsed + 0.5) / 2.5) * 0.55
+  if (win) {
+    // The datacenter crumbles for the first few seconds behind the panel.
+    const decay = Math.min(1, ((game.timer ?? 0) + 0.5) / 2.5) * 0.55
     const ruinTick = Math.floor(t * 2)
-
     for (let y = 8; y < 23; y++) {
       for (let x = 14; x < 86; x++) {
         const cell = grid.get(x, y)
@@ -517,44 +599,77 @@ function drawEndOverlay(grid, state, t, players) {
         }
       }
     }
-
-    grid.fill(22, 25, 56, 7, COLORS.black)
-    grid.box(22, 25, 56, 7, COLORS.green, "double")
-    grid.center(
-      26,
-      "OMNIMIND-9 IS OFFLINE",
-      Math.sin(t * 10) >= 0 ? COLORS.green : COLORS.white,
-    )
-    grid.center(27, "THE CREW WINS", COLORS.green)
-    grid.center(
-      28,
-      `training halted at ${Math.round(clamp01(game.training ?? 0) * 100)}%`,
-      COLORS.amber,
-    )
-    if (mvp) {
-      grid.center(29, `MVP: ${mvp.name}  ·  ${mvp.dmg ?? 0} dmg`, mvp.color)
-    }
-    if ((game.timer ?? 0) > 0) {
-      grid.center(30, `next raid in ${Math.ceil(game.timer)}…`, COLORS.grey)
-    }
-    return
   }
 
-  grid.fill(22, 25, 56, 7, COLORS.black)
-  grid.box(22, 25, 56, 7, COLORS.red, "double")
+  // Rows 4..32: the header stays above and the crew's turrets show below.
+  const x = 3
+  const y = 4
+  const w = 94
+  const h = TURRET_ROW - y
+  const main = win ? COLORS.green : COLORS.red
+  grid.fill(x, y, w, h, COLORS.black)
+  grid.box(x, y, w, h, main, "double")
+
   grid.center(
-    26,
-    "OMNIMIND-9 HAS FINISHED TRAINING",
-    Math.sin(t * 10) >= 0 ? COLORS.red : COLORS.white,
+    y + 1,
+    win
+      ? "OMNIMIND-9 IS OFFLINE · THE CREW WINS"
+      : "OMNIMIND-9 HAS FINISHED TRAINING · the crew lost",
+    Math.sin(t * 10) >= 0 ? main : COLORS.white,
   )
-  grid.center(27, "the crew lost", COLORS.red)
-  grid.center(28, "reached 100%", COLORS.amber)
-  if (mvp) {
-    grid.center(29, `MVP: ${mvp.name}  ·  ${mvp.dmg ?? 0} dmg`, mvp.color)
+  grid.center(
+    y + 2,
+    win
+      ? `training halted at ${Math.round(clamp01(game.training ?? 0) * 100)}%`
+      : "training reached 100%",
+    COLORS.amber,
+  )
+
+  // Leaderboard, left.
+  const lx = x + 3
+  grid.text(lx, y + 4, "LEADERBOARD", COLORS.white)
+  grid.text(lx, y + 5, "#  HACKER       DMG  CLI  ✓  SCORE", COLORS.grey)
+  const ranked = leaderboard(players).slice(0, 12)
+  const gap = ranked.length > 8 ? 1 : 2
+  ranked.forEach((p, i) => {
+    const line =
+      `${String(i + 1).padStart(2)} ${String(p.name ?? "").padEnd(10)} ` +
+      `${String(p.dmg ?? 0).padStart(5)} ${String(p.cli ?? 0).padStart(4)} ` +
+      `${String(p.correct ?? 0).padStart(2)} ${String(scoreOf(p)).padStart(6)}`
+    grid.text(lx, y + 6 + i * gap, line, i === 0 ? COLORS.white : p.color)
+    if (i === 0) grid.text(lx + line.length + 1, y + 6, "★ MVP", COLORS.amber)
+  })
+
+  // Man page recap, right.
+  const rx = x + 45
+  const asked = (state.quiz?.asked ?? []).map(questionById).filter(Boolean)
+  grid.text(rx, y + 4, "MAN PAGE · commands this round", COLORS.white)
+  if (!asked.length) {
+    grid.text(rx, y + 6, "no questions came up this round", COLORS.grey)
   }
-  if ((game.timer ?? 0) > 0) {
-    grid.center(30, `next raid in ${Math.ceil(game.timer)}…`, COLORS.grey)
+  const maxLines = h - 9
+  asked.slice(0, maxLines).forEach((q, i) => {
+    grid.text(
+      rx,
+      y + 6 + i,
+      `▸ ${q.explain}`.slice(0, x + w - 2 - rx),
+      COLORS.cyan,
+    )
+  })
+  if (asked.length > maxLines) {
+    grid.text(
+      rx,
+      y + 6 + maxLines,
+      `… and ${asked.length - maxLines} more`,
+      COLORS.grey,
+    )
   }
+
+  grid.center(
+    y + h - 2,
+    "host: press SPACE for the lobby",
+    Math.floor(t * 2) % 2 === 0 ? COLORS.amber : COLORS.grey,
+  )
 }
 
 function drawBanner(grid, state, t) {
@@ -677,6 +792,7 @@ export function composeScreen(grid, state, t = 0) {
   drawFooter(grid, state, players, online, joinUrl, qrMat)
   drawEndOverlay(grid, state, t, players)
   drawBanner(grid, state, t)
+  drawBreach(grid, state, t, players)
   drawLobbyOrCountdown(grid, state, t, players, online, joinUrl, qrMat)
 
   return grid

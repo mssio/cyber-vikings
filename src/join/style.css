@@ -314,6 +314,94 @@ body {
   text-overflow: ellipsis;
 }
 
+/* ── CLI question ── */
+#quiz {
+  position: absolute;
+  inset: 36px 0 0 0; /* just under the header line */
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: #020405;
+  z-index: 11;
+  overflow-y: auto;
+}
+
+#quiz[hidden] {
+  display: none;
+}
+
+.quiz-head {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--amber);
+}
+
+#quiz[data-kind="recover"] .quiz-head {
+  color: var(--red);
+}
+
+.quiz-prompt {
+  font-size: 17px;
+  line-height: 1.35;
+  color: var(--white);
+}
+
+.quiz-choices {
+  display: grid;
+  gap: 10px;
+}
+
+.quiz-choice {
+  min-height: 60px;
+  padding: 10px 12px;
+  background: #000;
+  color: var(--green);
+  border: 2px solid var(--dim);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.quiz-choice:disabled {
+  color: var(--grey);
+  cursor: default;
+}
+
+.quiz-choice.picked {
+  border-color: var(--me);
+  color: var(--me);
+}
+
+.quiz-choice.right {
+  background: var(--green);
+  border-color: var(--green);
+  color: #000;
+}
+
+.quiz-note {
+  font-size: 13px;
+  color: var(--grey);
+}
+
+.quiz-note[data-tone="good"] {
+  color: var(--green);
+}
+
+.quiz-note[data-tone="bad"] {
+  color: var(--red);
+}
+
+.quiz-explain {
+  font-size: 14px;
+  color: var(--cyan);
+}
+
 /* ── Overlays ── */
 #overlay {
   position: absolute;

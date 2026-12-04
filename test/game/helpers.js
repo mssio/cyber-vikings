@@ -32,6 +32,10 @@ export const RECORDED = [
   "playerHit",
   "phaseChange",
   "roundEnd",
+  "breachStart",
+  "breachEnd",
+  "breachBonus",
+  "cliScored",
 ]
 
 export function recordingConfig(config) {

@@ -7,13 +7,22 @@ import {
   CONN,
   MAX_PLAYERS,
   PALETTE,
+  QUIZ,
   SHOT,
   SLOT_ORDER,
   TIMING,
 } from "../constants.js"
 import { choicesFor, resolveTarget } from "../geometry.js"
+import { pickQuestion, questionById } from "../questions.js"
 
 const tick = (value, dt) => Math.max(0, value - dt)
+
+// A rate-limited player gets a CLI question; answering it right lifts the freeze.
+function askQuestion(player, api) {
+  const question = pickQuestion(player.quiz?.q)
+  player.quiz = { q: question.id, lock: 0 }
+  api.notify("questionAsked", { q: question.id })
+}
 
 // What a phone may pick right now: nothing outside a battle, and only live targets.
 function availableChoices(api) {
@@ -43,6 +52,9 @@ function createPlayer(id, name, slot) {
     firing: false,
     cooldown: 0,
     offline: null,
+    cli: 0, // points from right answers
+    correct: 0, // right answers this round
+    quiz: null, // { q, lock } while rate-limited: the question on the phone
   }
 }
 
@@ -85,13 +97,39 @@ export const Crew = {
     if (player) player.cooldown = SHOT.cooldown
   },
 
-  playerHit(entity, { id, frozen } = {}) {
+  playerHit(entity, { id, frozen } = {}, api) {
     const player = entity.players[id]
     if (!player) return
     const wasUp = player.conn > 0
     player.conn = Math.max(0, player.conn - BOT.connLoss)
-    if (frozen) player.frozen = BOT.freeze
+    if (frozen) {
+      player.frozen = BOT.freeze
+      if (!player.quiz) askQuestion(player, api)
+    }
     if (wasUp && player.conn === 0) player.down = CONN.downTime
+  },
+
+  // A rate-limited player's answer. Breach answers are the quiz entity's.
+  playerAnswer(entity, { id, q, choice } = {}, api) {
+    if (api.getEntity("game")?.state !== "battle") return
+    const player = entity.players[id]
+    const quiz = player?.quiz
+    if (!quiz || quiz.q !== q || quiz.lock > 0 || player.frozen <= 0) return
+    if (choice === questionById(q)?.answer) {
+      player.frozen = 0
+      player.quiz = null
+      player.cli += QUIZ.recoverPoints
+      player.correct += 1
+    } else {
+      quiz.lock = QUIZ.lock // no mashing: wait, read the answer, get a new one
+    }
+  },
+
+  cliScored(entity, { id, points, correct } = {}) {
+    const player = entity.players[id]
+    if (!player || !Number.isFinite(points)) return
+    player.cli += points
+    if (correct) player.correct += 1
   },
 
   damageDealt(entity, { ownerId, amount } = {}) {
@@ -108,6 +146,9 @@ export const Crew = {
       player.cooldown = 0
       player.firing = false
       player.target = "auto"
+      player.cli = 0
+      player.correct = 0
+      player.quiz = null
     }
   },
 
@@ -119,6 +160,7 @@ export const Crew = {
       bots: api.getEntity("combat")?.bots ?? [],
     }
     const choices = game?.state === "battle" ? availableChoices(api) : null
+    const paused = game?.state === "breach"
 
     for (const [id, player] of Object.entries(entity.players)) {
       if (player.offline !== null) {
@@ -143,7 +185,14 @@ export const Crew = {
       if (aim) player.aim = aim.angle
 
       player.cooldown = tick(player.cooldown, dt)
+      // A breach pauses the battle, so rate limits and outages wait too.
+      if (paused) continue
       player.frozen = tick(player.frozen, dt)
+      if (player.frozen === 0) player.quiz = null
+      if (player.quiz?.lock > 0) {
+        player.quiz.lock = tick(player.quiz.lock, dt)
+        if (player.quiz.lock === 0) askQuestion(player, api)
+      }
 
       if (player.down > 0) {
         player.down = tick(player.down, dt)

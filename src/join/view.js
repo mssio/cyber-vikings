@@ -70,6 +70,26 @@ export function ensureControllerDom(root) {
 
   const feed = createEl("footer", { id: "feed" })
 
+  // A CLI question: the player's own while rate-limited, or the crew's in a breach.
+  const quiz = createEl("section", { id: "quiz", hidden: true })
+  const quizChoices = createEl("div", { class: "quiz-choices" })
+  for (let i = 0; i < 4; i++) {
+    quizChoices.append(
+      createEl("button", {
+        class: "quiz-choice",
+        type: "button",
+        "data-index": i,
+      }),
+    )
+  }
+  quiz.append(
+    createEl("div", { class: "quiz-head" }),
+    createEl("div", { class: "quiz-prompt" }),
+    quizChoices,
+    createEl("div", { class: "quiz-note" }),
+    createEl("div", { class: "quiz-explain" }),
+  )
+
   const overlay = createEl("div", { id: "overlay", hidden: true })
   const overlayBox = createEl("div", { class: "overlay-box" })
   overlayBox.append(
@@ -79,7 +99,7 @@ export function ensureControllerDom(root) {
   )
   overlay.append(overlayBox)
 
-  root.append(hdr, targets, fire, special, vote, me, feed, overlay)
+  root.append(hdr, targets, fire, special, vote, me, feed, quiz, overlay)
 }
 
 function resolveOverlay(status, connState) {
@@ -145,23 +165,18 @@ function resolveOverlay(status, connState) {
     }
   }
 
-  if (status.scene === "win") {
+  if (status.scene === "win" || status.scene === "lose") {
+    const win = status.scene === "win"
     return {
-      mode: "win",
-      title: "THE CREW WINS",
-      body: `your dmg: ${status.dmg ?? 0}`,
-      sub: `crew rank: #${status.rank ?? 1} of ${status.crew ?? 1}`,
+      mode: status.scene,
+      title: win ? "THE CREW WINS" : "OMNIMIND-9 WINS",
+      body: `#${status.rank ?? 1} of ${status.crew ?? 1} · score ${status.score ?? 0}`,
+      sub: `dmg ${status.dmg ?? 0} · ${status.correct ?? 0} right answers · see the big screen`,
     }
   }
 
-  if (status.scene === "lose") {
-    return {
-      mode: "lose",
-      title: "OMNIMIND-9 WINS",
-      body: `your dmg: ${status.dmg ?? 0}`,
-      sub: `crew rank: #${status.rank ?? 1} of ${status.crew ?? 1}`,
-    }
-  }
+  // A question takes the screen instead of the overlay.
+  if (status.quiz) return null
 
   if ((status.frozen ?? 0) > 0) {
     return {
@@ -235,6 +250,8 @@ export function renderStatus(root, status, connState = "connected") {
   const feedEl = root.querySelector("#feed")
   feedEl.textContent = status?.feed ? `> ${status.feed}` : ""
 
+  renderQuiz(root.querySelector("#quiz"), status?.quiz ?? null)
+
   const overlay = root.querySelector("#overlay")
   const modal = resolveOverlay(status, connState)
   if (!modal) {
@@ -247,4 +264,65 @@ export function renderStatus(root, status, connState = "connected") {
     overlay.querySelector(".overlay-body").textContent = modal.body
     overlay.querySelector(".overlay-sub").textContent = modal.sub
   }
+}
+
+function quizNote(quiz) {
+  if (quiz.kind === "recover") {
+    if (quiz.reveal)
+      return ["✗ wrong — retry in " + Math.ceil(quiz.lock) + "s", "bad"]
+    return [`answer right to recover · thaws in ${quiz.left.toFixed(1)}s`, ""]
+  }
+  if (quiz.reveal) {
+    return quiz.reveal.success
+      ? ["✓ CREW BREACHED — next target damaged", "good"]
+      : ["✗ BREACH FAILED — most of the crew missed", "bad"]
+  }
+  if (quiz.picked !== null)
+    return ["answer locked in — waiting for the crew…", ""]
+  return [`one answer each · fastest right answers score most`, ""]
+}
+
+/**
+ * Shows the current question, or hides the panel. Buttons lock while an answer
+ * is in, after a wrong answer (2 s), and once the right answer is revealed.
+ *
+ * @param {HTMLElement} panel
+ * @param {object | null} quiz - `status.quiz`
+ */
+export function renderQuiz(panel, quiz) {
+  panel.hidden = !quiz
+  if (!quiz) {
+    panel.dataset.q = ""
+    return
+  }
+  panel.dataset.q = quiz.q
+  panel.dataset.kind = quiz.kind
+
+  const head =
+    quiz.kind === "recover"
+      ? "!! RATE LIMITED (HTTP 429)"
+      : `>_ BREACH · ${quiz.reveal ? "result" : Math.ceil(quiz.left) + "s"}`
+  panel.querySelector(".quiz-head").textContent = head
+  panel.querySelector(".quiz-prompt").textContent = `$ ${quiz.prompt}`
+
+  const locked =
+    quiz.reveal !== null ||
+    (quiz.kind === "recover" && quiz.lock > 0) ||
+    (quiz.kind === "breach" && quiz.picked !== null)
+  const answer = quiz.reveal?.answer
+  for (const button of panel.querySelectorAll(".quiz-choice")) {
+    const i = Number(button.dataset.index)
+    button.textContent = quiz.choices[i] ?? ""
+    button.disabled = locked
+    button.classList.toggle("picked", quiz.picked === i)
+    button.classList.toggle("right", answer === i)
+  }
+
+  const [note, tone] = quizNote(quiz)
+  const noteEl = panel.querySelector(".quiz-note")
+  noteEl.textContent = note
+  noteEl.dataset.tone = tone
+  panel.querySelector(".quiz-explain").textContent = quiz.reveal
+    ? quiz.reveal.explain
+    : ""
 }

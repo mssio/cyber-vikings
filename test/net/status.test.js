@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test } from "vitest"
 
 import gameConfig from "@/game.ijs"
 import { PALETTE } from "@/game/constants.js"
+import { QUESTIONS } from "@/game/questions.js"
 import { statusFor } from "@/net/status.js"
 
 import { IDS, join, patch, startBattle } from "../game/helpers.js"
@@ -133,12 +134,23 @@ describe("statusFor", () => {
     expect(statusFor({}, IDS[0])).toBeNull()
   })
 
-  test("size under 400 bytes", () => {
+  test("size under 800 bytes, even with the longest question up", () => {
     startBattle(game, 12)
     game.notify("playerJoin", { id: IDS[0], name: "ABCDEFGHIJ" }).step()
     game.notify("playerHit", { id: IDS[0], frozen: true }).step()
     patch(game, "fx", { feed: "ABCDEFGHIJ got RATE LIMITED" })
+    const longest = QUESTIONS.reduce((a, b) =>
+      JSON.stringify(a).length > JSON.stringify(b).length ? a : b,
+    )
+    const crew = game.entity("crew")
+    patch(game, "crew", {
+      players: {
+        ...crew.players,
+        [IDS[0]]: { ...crew.players[IDS[0]], quiz: { q: longest.id, lock: 1 } },
+      },
+    })
     const size = JSON.stringify(status(IDS[0])).length
-    game.check(size < 400, `status is ${size} bytes`)
+    game.check(status(IDS[0]).quiz?.q === longest.id, "the question is in")
+    game.check(size < 800, `status is ${size} bytes`)
   })
 })

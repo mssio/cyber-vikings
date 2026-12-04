@@ -149,6 +149,11 @@ export const Combat = {
     clear(entity)
   },
 
+  // A breach wipes the field: the next phase starts with no bots or stray shots.
+  breachStart(entity) {
+    clear(entity)
+  },
+
   lobbyEnter(entity) {
     clear(entity)
   },

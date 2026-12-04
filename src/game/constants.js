@@ -58,7 +58,21 @@ export const BOT = {
 }
 export const CONN = { regen: 0.06, downTime: 5, downRestore: 0.5 }
 export const TRAINING = { start: 0.1, rate: 0.005, rateCore: 0.006 }
-export const TIMING = { countdown: 3, result: 8, reserve: 60, statusMs: 100 }
+export const TIMING = { countdown: 3, reserve: 60, statusMs: 100 }
+
+// CLI questions. Rate-limited players answer one to recover; a wrong answer locks
+// the buttons for `lock` seconds, then a new question comes up.
+export const QUIZ = { lock: 2, recoverPoints: 10 }
+// The breach between phases: everyone answers one question while the battle
+// pauses (`ask` s at most), then the answer shows for `reveal` s. If most of the
+// answering crew is right, the next objective loses `bonus` of its max HP.
+export const BREACH = {
+  ask: 9,
+  reveal: 3,
+  bonus: 0.2,
+  points: 20,
+  speedPoints: [15, 10, 5], // extra for the fastest right answers
+}
 export const AIM = { min: 0.15, max: Math.PI - 0.15 } // radians, 0 = right, π/2 = up
 
 export const hpScale = (players) => Math.max(1, players)
