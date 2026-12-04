@@ -1,0 +1,25 @@
+services:
+  game:
+    build: .
+    env_file: .env
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+  tunnel:
+    image: cloudflare/cloudflared:2026.11.1
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      game:
+        condition: service_healthy
+    restart: unless-stopped
+
+  tunnel-quick:
+    image: cloudflare/cloudflared:2026.11.1
+    command: tunnel --no-autoupdate --metrics 0.0.0.0:2000 --url http://game:3000
+    profiles: ["quick"]
+    depends_on:
+      game:
+        condition: service_healthy

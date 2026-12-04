@@ -1,0 +1,86 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
+
+import { createBridge } from "../../src/net/bridge.js"
+
+let sockets, engine, bridge, statusFor
+beforeEach(() => {
+  vi.useFakeTimers()
+  sockets = []
+  engine = { notify: vi.fn(), getState: () => ({}) }
+  statusFor = vi.fn(() => ({ conn: 1 }))
+  bridge = createBridge({
+    engine,
+    url: "ws://raid/ws",
+    statusFor,
+    WebSocketImpl: class extends EventTarget {
+      readyState = 1
+      send = vi.fn()
+      constructor() {
+        super()
+        sockets.push(this)
+      }
+      close() {
+        this.dispatchEvent(new Event("close"))
+      }
+    },
+  })
+})
+afterEach(() => {
+  bridge?.close()
+  vi.useRealTimers()
+})
+
+const receive = (message) =>
+  sockets
+    .at(-1)
+    .dispatchEvent(
+      new MessageEvent("message", { data: JSON.stringify(message) }),
+    )
+const id = "3f1c2a9e-8b4d-4c1a-9e2f-7a6b5c4d3e2f"
+
+test("maps each relay message to its engine event", () => {
+  receive({ t: "join", id, name: "Ada" })
+  for (const msg of [
+    { t: "aim", a: 1 },
+    { t: "fire", on: true },
+    { t: "special" },
+    { t: "vote", option: "OVERHEAT" },
+  ])
+    receive({ t: "input", id, msg })
+  receive({ t: "leave", id })
+  expect(engine.notify.mock.calls).toEqual([
+    ["playerJoin", { id, name: "Ada" }],
+    ["turretAim", { id, angle: 1 }],
+    ["turretFire", { id, on: true }],
+    ["playerSpecial", { id }],
+    ["playerVote", { id, option: "OVERHEAT" }],
+    ["playerLeave", { id }],
+  ])
+})
+
+test("sends status only to joined ids with a status", () => {
+  vi.advanceTimersByTime(100)
+  expect(sockets[0].send).not.toHaveBeenCalled()
+  receive({ t: "join", id, name: "Ada" })
+  vi.advanceTimersByTime(100)
+  expect(sockets[0].send.mock.calls.map(([raw]) => JSON.parse(raw))).toEqual([
+    { t: "status", to: id, data: { conn: 1 } },
+  ])
+  statusFor.mockReturnValueOnce(null)
+  vi.advanceTimersByTime(100)
+  receive({ t: "leave", id })
+  vi.advanceTimersByTime(100)
+  expect(sockets[0].send).toHaveBeenCalledTimes(1)
+})
+
+test("reconnects with backoff and clears known ids", () => {
+  receive({ t: "join", id, name: "Ada" })
+  sockets[0].close()
+  vi.advanceTimersByTime(499)
+  expect(sockets).toHaveLength(1)
+  vi.advanceTimersByTime(1)
+  expect(sockets).toHaveLength(2)
+  vi.advanceTimersByTime(100)
+  expect(sockets[1].send).not.toHaveBeenCalled()
+  expect(engine.notify).toHaveBeenLastCalledWith("playerLeave", { id })
+})
