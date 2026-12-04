@@ -255,6 +255,13 @@ function drawBuilding(grid, state, t, fracs) {
   for (const ry of [9, 10, 19, 20]) {
     for (let x = 32; x < 68; x++) {
       if ((x - 32) % 6 === 5) continue
+      // The bay under the core is open: shots fly up through it.
+      if (
+        ry > 18 &&
+        x >= REGIONS.core.col - 1 &&
+        x <= REGIONS.core.col + REGIONS.core.w
+      )
+        continue
       const blink = hash(x * 7 + ry * 31 + rackStep)
       const col = win
         ? COLORS.dim
@@ -307,8 +314,20 @@ function drawBuilding(grid, state, t, fracs) {
     grid.center(15, "[" + bar(20, fracs.core, "█", "·") + "]", COLORS.red)
   }
 
+  // Open bay: side walls under the core and a gap in the building's floor.
+  const bayTop = core.row + core.h
+  const floor = b.row + b.h - 1
+  for (let row = bayTop; row < floor; row++) {
+    grid.put(core.col - 1, row, "┊", COLORS.dim)
+    grid.put(core.col + core.w, row, "┊", COLORS.dim)
+  }
+  for (let col = core.col; col < core.col + core.w; col++) {
+    grid.put(col, floor, " ")
+  }
+  if (ph === 3 && !win) grid.center(bayTop + 2, "▲  O P E N  ▲", COLORS.red)
+
   for (const col of PORT_COLS) {
-    grid.put(col, 22, "╤", border)
+    grid.put(col, floor, "╤", border)
   }
 }
 
@@ -318,8 +337,12 @@ function drawFirewall(grid, state, t, fracs) {
   const fl = (state.boss?.flash?.firewall ?? 0) > 0
 
   for (let col = fw.col; col < fw.col + fw.w; col++) {
-    if (!firewallCellAlive(col, fracs.firewall)) continue
+    const cracked = !firewallCellAlive(col, fracs.firewall)
     for (let r = 0; r < fw.h; r++) {
+      if (cracked) {
+        grid.put(col, fw.row + r, "░", fl ? COLORS.white : "#5a2430")
+        continue
+      }
       const row = fw.row + r
       const ch = Math.sin(col * 0.7 + t * 6 + row) >= 0 ? "▓" : "▒"
       grid.put(

@@ -1,14 +1,7 @@
 // Where things are on the 100 × 42 character grid. (col, row) floats, row grows
 // downward, so "up" on screen is a negative row direction.
 
-import {
-  CELL,
-  firewallCellAlive,
-  REGIONS,
-  SHOT,
-  SLOT_COLS,
-  TURRET_ROW,
-} from "./constants.js"
+import { CELL, REGIONS, SHOT, SLOT_COLS, TURRET_ROW } from "./constants.js"
 
 const ASPECT = CELL.h / CELL.w
 
@@ -41,12 +34,11 @@ export function regionAt(col, row, boss) {
   const c = Math.floor(col)
   const r = Math.floor(row)
 
-  if (inBox(c, r, REGIONS.firewall)) {
-    const { hp, max } = boss
-    return hp.firewall > 0 && firewallCellAlive(c, hp.firewall / max.firewall)
-      ? "firewall"
-      : null
-  }
+  // While it has HP the whole band blocks shots. Its gaps are cracks drawn for
+  // show: letting shots through them made rounds stall in phase 1 (shots passed
+  // the cracks and hit armor for nothing).
+  if (inBox(c, r, REGIONS.firewall))
+    return boss.hp.firewall > 0 ? "firewall" : null
   if (inBox(c, r, core)) return "core"
   if (inBox(c, r, REGIONS.cool0)) return "cool0"
   if (inBox(c, r, REGIONS.cool1)) return "cool1"

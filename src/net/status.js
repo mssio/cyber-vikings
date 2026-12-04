@@ -41,5 +41,7 @@ export function statusFor(state, id) {
     objective:
       game.state === "battle" ? (OBJECTIVES[game.phase] ?? null) : null,
     feed: fx?.feed ?? "",
+    // Seconds left on the countdown or the result screen, for the phone's overlay.
+    timer: round(game.timer, 1),
   }
 }

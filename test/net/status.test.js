@@ -102,6 +102,14 @@ describe("statusFor", () => {
     game.check(status(IDS[0]).phase === 3, "phase field")
   })
 
+  test("carries the countdown so the phone can show BREACH IN n", () => {
+    join(game, 1)
+    game.notify("roundStart").step()
+    game.check(game.entity("game").state === "countdown", "the countdown runs")
+    expect(status(IDS[0]).timer).toBeGreaterThan(2)
+    expect(status(IDS[0]).timer).toBeLessThanOrEqual(3)
+  })
+
   test("unknown id is null", () => {
     join(game, 1)
     expect(status(IDS[9])).toBeNull()

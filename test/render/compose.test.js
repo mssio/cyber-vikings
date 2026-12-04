@@ -211,7 +211,9 @@ describe("composeScreen", () => {
       gridP3,
       makeState({
         game: { phase: 3 },
-        boss: { hp: { firewall: 0, cool0: 0, cool1: 0, core: 75 } },
+        boss: {
+          hp: { firewall: 0, cool0: 0, cool1: 0, core: BASE_HP.core / 2 },
+        },
       }),
       0,
     )

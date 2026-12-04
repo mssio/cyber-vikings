@@ -63,14 +63,11 @@ describe("regionAt", () => {
     }
   })
 
-  test("firewall cells die with the firewall's hp", () => {
+  test("a damaged firewall still blocks across its whole width", () => {
     const { col, row, w } = REGIONS.firewall
     const half = bossWith({ firewall: BASE_HP.firewall / 2 })
-    let alive = 0
     for (let c = col; c < col + w; c++) {
-      if (regionAt(c + 0.5, row + 1.5, half) === "firewall") alive++
+      expect(regionAt(c + 0.5, row + 1.5, half)).toBe("firewall")
     }
-    expect(alive).toBeGreaterThan(0)
-    expect(alive).toBeLessThan(w)
   })
 })

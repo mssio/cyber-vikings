@@ -35,7 +35,7 @@ export const REGIONS = {
 export const PORT_COLS = [38, 50, 61]
 export const PORT_ROW = 23
 
-export const BASE_HP = { firewall: 120, cool0: 60, cool1: 60, core: 150 }
+export const BASE_HP = { firewall: 100, cool0: 45, cool1: 45, core: 100 }
 export const SHOT = { speed: 40, cooldown: 1 / 3, damage: 1 } // speed in cells/s
 export const BOT = {
   speed: 2.4,
@@ -47,7 +47,7 @@ export const BOT = {
   spawn: { 1: 2.0, 2: 1.6, 3: 1.1 },
 }
 export const CONN = { regen: 0.06, downTime: 5, downRestore: 0.5 }
-export const TRAINING = { start: 0.1, rate: 0.005, rateCore: 0.0075 }
+export const TRAINING = { start: 0.1, rate: 0.005, rateCore: 0.006 }
 export const TIMING = { countdown: 3, result: 8, reserve: 60, statusMs: 100 }
 export const AIM = { min: 0.15, max: Math.PI - 0.15 } // radians, 0 = right, π/2 = up
 

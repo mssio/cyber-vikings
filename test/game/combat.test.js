@@ -122,14 +122,14 @@ describe("shots and the boss", () => {
     )
   })
 
-  test("a dead firewall cell lets the shot through", () => {
+  test("a cracked firewall cell still blocks the shot", () => {
     battleIn(1)
-    setFirewall(0.3) // col 54 dies below 0.405
+    setFirewall(0.3) // col 54 is drawn as a crack below 0.405
     fireUp()
     game.advance(1)
     game.check(
-      events(game, "shotHit")[0].target === "core",
-      "the shot flies on",
+      events(game, "shotHit")[0].target === "firewall",
+      "the firewall takes the hit until its HP is gone",
     )
   })
 
