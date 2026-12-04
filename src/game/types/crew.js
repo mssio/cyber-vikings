@@ -54,7 +54,7 @@ function createPlayer(id, name, slot) {
     offline: null,
     cli: 0, // points from right answers
     correct: 0, // right answers this round
-    quiz: null, // { q, lock } while rate-limited: the question on the phone
+    quiz: null, // { q, lock } while rate-limited: the one question to revive
   }
 }
 
@@ -121,7 +121,7 @@ export const Crew = {
       player.cli += QUIZ.recoverPoints
       player.correct += 1
     } else {
-      quiz.lock = QUIZ.lock // no mashing: wait, read the answer, get a new one
+      quiz.lock = QUIZ.lock // read the right answer, then back in the fight
     }
   },
 
@@ -189,7 +189,10 @@ export const Crew = {
       if (paused) continue
       if (player.quiz?.lock > 0) {
         player.quiz.lock = tick(player.quiz.lock, dt)
-        if (player.quiz.lock === 0) askQuestion(player, api)
+        if (player.quiz.lock === 0) {
+          player.frozen = false
+          player.quiz = null
+        }
       }
 
       if (player.down > 0) {

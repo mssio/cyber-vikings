@@ -39,7 +39,7 @@ export const SHOT = { speed: 40, cooldown: 1 / 3, damage: 1 } // speed in cells/
 
 // HP is per player: each phase falls in PHASE_SECONDS when the whole crew holds
 // fire on it. The two cooling towers share one phase, so each gets half.
-export const PHASE_SECONDS = 20
+export const PHASE_SECONDS = 10
 const PHASE_HP = Math.round((PHASE_SECONDS * SHOT.damage) / SHOT.cooldown) // 60
 export const BASE_HP = {
   firewall: PHASE_HP,
@@ -59,8 +59,8 @@ export const CONN = { regen: 0.06, downTime: 5, downRestore: 0.5 }
 export const TRAINING = { start: 0.1, rate: 0.005, rateCore: 0.006 }
 export const TIMING = { countdown: 3, reserve: 60, statusMs: 100 }
 
-// CLI questions. A rate-limited player stays frozen until they answer one right;
-// a wrong answer locks them out for `lock` seconds, then a new question comes up.
+// CLI questions. A rate-limited player answers one question: right revives them at
+// once, wrong shows the answer and revives them after `lock` seconds.
 export const QUIZ = { lock: 3, recoverPoints: 10 }
 // The breach between phases: everyone answers one question while the battle
 // pauses (`ask` s at most), then the answer shows for `reveal` s. If most of the

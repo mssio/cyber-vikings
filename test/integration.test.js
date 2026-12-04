@@ -2,6 +2,7 @@ import { createGame } from "@inglorious/engine/test.js"
 import { beforeEach, expect, test } from "vitest"
 
 import gameConfig from "@/game.ijs"
+import { PHASE_SECONDS } from "@/game/constants.js"
 import { statusFor } from "@/net/status.js"
 
 import { IDS, join } from "./game/helpers.js"
@@ -30,7 +31,7 @@ test("a full round never gets stuck and every phone sees its end", () => {
 })
 
 test.each([1, 4, 8])(
-  "%i players holding fire on auto clear each phase in 20 s when no bot gets through",
+  "%i players holding fire on auto clear each phase in PHASE_SECONDS when no bot gets through",
   (players) => {
     // given
     join(game, players)
@@ -57,9 +58,13 @@ test.each([1, 4, 8])(
     // then
     game.check(game.entity("game").state === "win", "the crew wins")
     for (const phase of [1, 2, 3]) {
-      // 20 s of damage, plus each shot's flight and shots still in the air when a tower falls
-      expect(phaseTimes[phase], `phase ${phase}`).toBeGreaterThanOrEqual(19.5)
-      expect(phaseTimes[phase], `phase ${phase}`).toBeLessThan(24)
+      // PHASE_SECONDS of damage, plus each shot's flight and shots still in the air when a tower falls
+      expect(phaseTimes[phase], `phase ${phase}`).toBeGreaterThanOrEqual(
+        PHASE_SECONDS - 0.5,
+      )
+      expect(phaseTimes[phase], `phase ${phase}`).toBeLessThan(
+        PHASE_SECONDS + 3,
+      )
     }
   },
 )

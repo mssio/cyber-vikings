@@ -79,7 +79,7 @@ describe("rate-limited: answer to recover", () => {
     game.check(me.correct === 1, "counted right")
   })
 
-  test("a wrong answer locks for 3 s, shows the answer, then a new question", () => {
+  test("a wrong answer shows the answer, then revives after 3 s", () => {
     startBattle(game, 1)
     freeze()
     const { q } = player(game, IDS[0]).quiz
@@ -93,24 +93,21 @@ describe("rate-limited: answer to recover", () => {
     // mashing during the lock does nothing, even the right answer
     answer(IDS[0], q, questionById(q).answer)
     game.check(player(game, IDS[0]).frozen, "locked answers are ignored")
-    // after the lock: a different question, open again
-    game.advance(QUIZ.lock + 0.05)
-    const next = player(game, IDS[0]).quiz
-    game.check(next.q !== q && next.lock === 0, "a new question")
+    game.advance(QUIZ.lock - 0.2)
+    game.check(player(game, IDS[0]).frozen, "still frozen just before 3 s")
+    // after the lock: revived, no second question, no points
+    game.advance(0.3)
+    const me = player(game, IDS[0])
+    game.check(me.frozen === false, "revived")
+    game.check(me.quiz === null, "no second question")
+    game.check(me.cli === 0 && me.correct === 0, "no points")
   })
 
-  test("only a right answer thaws: wrong answers just cost 3 s each", () => {
+  test("an unanswered question keeps the turret frozen", () => {
     startBattle(game, 1)
     freeze()
-    for (let i = 0; i < 3; i++) {
-      const { q } = player(game, IDS[0]).quiz
-      answer(IDS[0], q, wrongFor(q))
-      game.advance(QUIZ.lock + 0.05)
-    }
+    game.advance(30)
     game.check(player(game, IDS[0]).frozen === true, "still rate-limited")
-    const { q } = player(game, IDS[0]).quiz
-    answer(IDS[0], q, questionById(q).answer)
-    game.check(player(game, IDS[0]).frozen === false, "thawed by the answer")
   })
 
   test("a second freeze while frozen keeps the same question", () => {
