@@ -269,7 +269,7 @@ export function renderStatus(root, status, connState = "connected") {
 function quizNote(quiz) {
   if (quiz.kind === "recover") {
     if (quiz.reveal)
-      return ["✗ wrong — back in " + Math.ceil(quiz.lock) + "s", "bad"]
+      return ["✗ wrong — next question in " + Math.ceil(quiz.lock) + "s", "bad"]
     return ["answer right to get your turret back", ""]
   }
   if (quiz.reveal) {

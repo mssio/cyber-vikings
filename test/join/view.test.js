@@ -193,7 +193,7 @@ describe("phone controller view", () => {
     const buttons = [...panel.querySelectorAll(".quiz-choice")]
     expect(buttons.every((b) => b.disabled)).toBe(true)
     expect(buttons[1].classList.contains("right")).toBe(true)
-    expect(panel.textContent).toContain("wrong — back in 2s")
+    expect(panel.textContent).toContain("wrong — next question in 2s")
     expect(panel.textContent).toContain("ps aux: list every running process")
   })
 

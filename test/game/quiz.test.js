@@ -79,7 +79,7 @@ describe("rate-limited: answer to recover", () => {
     game.check(me.correct === 1, "counted right")
   })
 
-  test("a wrong answer shows the answer, then revives after 3 s", () => {
+  test("a wrong answer locks for 1 s, shows the answer, then a new question", () => {
     startBattle(game, 1)
     freeze()
     const { q } = player(game, IDS[0]).quiz
@@ -88,19 +88,30 @@ describe("rate-limited: answer to recover", () => {
     // then
     game.check(player(game, IDS[0]).frozen === true, "still frozen")
     const locked = statusFor(game.state(), IDS[0]).quiz
-    game.check(locked.lock > 2.9, "locked for 3 s")
+    game.check(locked.lock > QUIZ.lock - 0.1, "locked for 1 s")
     game.check(locked.reveal?.answer === questionById(q).answer, "shows it")
     // mashing during the lock does nothing, even the right answer
     answer(IDS[0], q, questionById(q).answer)
     game.check(player(game, IDS[0]).frozen, "locked answers are ignored")
-    game.advance(QUIZ.lock - 0.2)
-    game.check(player(game, IDS[0]).frozen, "still frozen just before 3 s")
-    // after the lock: revived, no second question, no points
-    game.advance(0.3)
+    // after the lock: a different question, open again, still frozen
+    game.advance(QUIZ.lock + 0.05)
     const me = player(game, IDS[0])
-    game.check(me.frozen === false, "revived")
-    game.check(me.quiz === null, "no second question")
-    game.check(me.cli === 0 && me.correct === 0, "no points")
+    game.check(me.frozen === true, "still frozen")
+    game.check(me.quiz.q !== q && me.quiz.lock === 0, "a new question")
+  })
+
+  test("only a right answer revives: wrong answers just cost 1 s each", () => {
+    startBattle(game, 1)
+    freeze()
+    for (let i = 0; i < 3; i++) {
+      const { q } = player(game, IDS[0]).quiz
+      answer(IDS[0], q, wrongFor(q))
+      game.advance(QUIZ.lock + 0.05)
+    }
+    game.check(player(game, IDS[0]).frozen === true, "still rate-limited")
+    const { q } = player(game, IDS[0]).quiz
+    answer(IDS[0], q, questionById(q).answer)
+    game.check(player(game, IDS[0]).frozen === false, "revived by the answer")
   })
 
   test("an unanswered question keeps the turret frozen", () => {

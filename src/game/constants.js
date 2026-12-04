@@ -59,9 +59,9 @@ export const CONN = { regen: 0.06, downTime: 5, downRestore: 0.5 }
 export const TRAINING = { start: 0.1, rate: 0.005, rateCore: 0.006 }
 export const TIMING = { countdown: 3, reserve: 60, statusMs: 100 }
 
-// CLI questions. A rate-limited player answers one question: right revives them at
-// once, wrong shows the answer and revives them after `lock` seconds.
-export const QUIZ = { lock: 3, recoverPoints: 10 }
+// CLI questions. A rate-limited player stays frozen until they answer one right;
+// a wrong answer shows the answer for `lock` seconds, then a new question comes up.
+export const QUIZ = { lock: 1, recoverPoints: 10 }
 // The breach between phases: everyone answers one question while the battle
 // pauses (`ask` s at most), then the answer shows for `reveal` s. If most of the
 // answering crew is right, the next objective loses `bonus` of its max HP.
