@@ -35,7 +35,7 @@ export const REGIONS = {
 export const PORT_COLS = [38, 50, 61]
 export const PORT_ROW = 23
 
-export const BASE_HP = { firewall: 100, cool0: 45, cool1: 45, core: 100 }
+export const BASE_HP = { firewall: 140, cool0: 65, cool1: 65, core: 140 }
 export const SHOT = { speed: 40, cooldown: 1 / 3, damage: 1 } // speed in cells/s
 export const BOT = {
   speed: 2.4,

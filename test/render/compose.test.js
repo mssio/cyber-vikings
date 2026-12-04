@@ -395,4 +395,18 @@ describe("Screen renderer", () => {
 
     expect(callsTo(calls, "fillText").length).toBeGreaterThan(50)
   })
+
+  test("a refused host key is shown in red instead of the QR", () => {
+    const grid = new Grid(GRID.cols, GRID.rows)
+    composeScreen(
+      grid,
+      makeState({ screen: { publicUrl: "", hostError: true } }),
+      0,
+    )
+    const text = Array.from({ length: GRID.rows }, (_, r) =>
+      rowText(grid, r),
+    ).join("\n")
+    expect(text).toContain("WRONG HOST KEY")
+    expect(text).not.toContain("open with ?host=")
+  })
 })

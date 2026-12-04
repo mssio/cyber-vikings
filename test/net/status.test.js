@@ -110,6 +110,23 @@ describe("statusFor", () => {
     expect(status(IDS[0]).timer).toBeLessThanOrEqual(3)
   })
 
+  test("lists the target buttons and what the turret is shooting", () => {
+    startBattle(game, 1) // slot 0, far left
+    patch(game, "game", { phase: 2 })
+    expect(status(IDS[0])).toMatchObject({
+      choices: ["cool0", "cool1", "defend"],
+      choice: "auto",
+      target: "cool0",
+    })
+    game.notify("turretTarget", { id: IDS[0], target: "cool1" }).step()
+    expect(status(IDS[0])).toMatchObject({ choice: "cool1", target: "cool1" })
+  })
+
+  test("no target buttons outside battle", () => {
+    join(game, 1)
+    expect(status(IDS[0]).choices).toEqual([])
+  })
+
   test("unknown id is null", () => {
     join(game, 1)
     expect(status(IDS[9])).toBeNull()

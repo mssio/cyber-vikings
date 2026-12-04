@@ -71,6 +71,7 @@ export default {
       type: "Screen",
       position: v(0, HEIGHT, 0),
       publicUrl: "",
+      hostError: false,
     },
   },
 }

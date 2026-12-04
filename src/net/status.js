@@ -1,6 +1,8 @@
 // What one phone needs to draw its controller, built from the host's game state.
 // Sent about 10 times a second per phone, so it stays small and flat.
 
+import { choicesFor, resolveTarget } from "../game/geometry.js"
+
 const OBJECTIVES = { 1: "FIREWALL", 2: "COOLING", 3: "AI CORE" }
 
 const round = (value, decimals) => {
@@ -19,7 +21,10 @@ export function statusFor(state, id) {
   const me = state?.crew?.players?.[id]
   if (!me) return null
 
-  const { game, fx } = state
+  const { game, fx, boss, combat } = state
+  const battle = game.state === "battle"
+  const world = { phase: game.phase, boss, bots: combat?.bots ?? [] }
+  const aim = battle && boss ? resolveTarget(me, world) : null
   const online = Object.values(state.crew.players).filter(
     (p) => p.offline === null || p.id === id,
   )
@@ -41,6 +46,11 @@ export function statusFor(state, id) {
     objective:
       game.state === "battle" ? (OBJECTIVES[game.phase] ?? null) : null,
     feed: fx?.feed ?? "",
+    // Target buttons: what can be picked now, what the phone picked, and what the
+    // turret is actually shooting ("bot" while defending).
+    choices: battle && boss ? choicesFor(game.phase, boss) : [],
+    choice: me.target ?? "auto",
+    target: aim?.target ?? null,
     // Seconds left on the countdown or the result screen, for the phone's overlay.
     timer: round(game.timer, 1),
   }

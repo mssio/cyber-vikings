@@ -5,6 +5,9 @@ function notifyInput(engine, id, msg) {
     case "aim":
       engine.notify("turretAim", { id, angle: msg.a })
       break
+    case "target":
+      engine.notify("turretTarget", { id, target: msg.which })
+      break
     case "fire":
       engine.notify("turretFire", { id, on: msg.on })
       break
@@ -21,6 +24,7 @@ export function createBridge({
   engine,
   url,
   statusFor,
+  onRejected = () => {},
   intervalMs = 100,
   WebSocketImpl = WebSocket,
   setInterval = globalThis.setInterval,
@@ -66,6 +70,12 @@ export function createBridge({
       clearPlayers()
       if (code === 4003) {
         close()
+        return
+      }
+      // 4005: the relay refused the host key. Retrying can't fix that.
+      if (code === 4005) {
+        close()
+        onRejected()
         return
       }
       retry = setTimeout(open, backoff)

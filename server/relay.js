@@ -54,10 +54,15 @@ export function createRelay({
 
   function handleConnection(ws, req) {
     const { searchParams } = new URL(req.url, "http://localhost")
+    const wantsHost = searchParams.get("role") === "host"
     const isHost =
-      Boolean(hostKey) &&
-      searchParams.get("role") === "host" &&
-      searchParams.get("key") === hostKey
+      Boolean(hostKey) && wantsHost && searchParams.get("key") === hostKey
+    // A big screen with the wrong key must find out, not quietly become a phone.
+    if (wantsHost && !isHost) {
+      send(ws, { t: "notHost" })
+      ws.close(4005)
+      return
+    }
     // The host sends one status per player every 100 ms.
     const multiplier = isHost ? maxPlayers : 1
     const limiter = createRateLimiter({

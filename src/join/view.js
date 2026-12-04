@@ -1,41 +1,12 @@
-import { AIM, MAX_PLAYERS } from "../game/constants.js"
+import { MAX_PLAYERS } from "../game/constants.js"
 
-const OBJECTIVES = ["FIREWALL", "COOLING", "AI CORE"]
-
-/**
- * Computes the clamped turret aim angle in radians (0 = right, π/2 = up, π = left)
- * from a pointer position inside the aim pad's bounding rect.
- *
- * @param {number} x - Pointer clientX.
- * @param {number} y - Pointer clientY.
- * @param {{ left: number, top: number, width: number, height: number }} rect
- * @returns {number}
- */
-export function aimAngleFromPoint(x, y, rect) {
-  const cx = rect.left + rect.width / 2
-  const cy = rect.top + rect.height / 2
-  const dx = x - cx
-  const dy = cy - y
-
-  if (dx === 0 && dy === 0) return Math.PI / 2
-  if (dy <= 0) return dx < 0 ? AIM.max : AIM.min
-
-  const raw = Math.atan2(dy, dx)
-  return Math.max(AIM.min, Math.min(AIM.max, raw))
-}
-
-/**
- * Updates the visual aim dot inside `#pad` for a given angle in radians.
- *
- * @param {HTMLElement} dot
- * @param {number} angle
- */
-export function positionAimDot(dot, angle) {
-  if (!dot) return
-  const leftPct = 50 + Math.cos(angle) * 38
-  const topPct = 55 - Math.sin(angle) * 40
-  dot.style.left = `${leftPct.toFixed(1)}%`
-  dot.style.top = `${topPct.toFixed(1)}%`
+// Target buttons, in display order. Only the ones in `status.choices` are shown.
+export const TARGET_LABELS = {
+  firewall: "FIREWALL",
+  cool0: "COOL #1",
+  cool1: "COOL #2",
+  core: "AI CORE",
+  defend: "🛡 DEFEND",
 }
 
 function createEl(tag, attrs = {}, text = "") {
@@ -51,8 +22,8 @@ function createEl(tag, attrs = {}, text = "") {
 
 /**
  * Lazily creates the controller DOM structure inside `root` once.
- * Subsequent calls reuse the existing elements so active pointers on `#pad`
- * and `#fire` are never interrupted.
+ * Subsequent calls reuse the existing elements so a held `#fire` is never
+ * interrupted.
  *
  * @param {HTMLElement} root
  */
@@ -65,26 +36,25 @@ export function ensureControllerDom(root) {
     createEl("span", { class: "hdr-conn" }, "conn 100%"),
   )
 
-  const objective = createEl("section", { id: "objective" })
-  objective.append(createEl("div", { class: "obj-label" }, "TARGET"))
-  const objGrid = createEl("div", { class: "obj-grid" })
-  for (const label of OBJECTIVES) {
-    objGrid.append(
-      createEl("div", { class: "obj-pill", "data-obj": label }, label),
+  const targets = createEl("section", { id: "targets" })
+  targets.append(createEl("div", { class: "targets-label" }, "TARGET"))
+  const grid = createEl("div", { class: "targets-grid" })
+  for (const [which, label] of Object.entries(TARGET_LABELS)) {
+    grid.append(
+      createEl(
+        "button",
+        { class: "target", type: "button", "data-target": which, hidden: true },
+        label,
+      ),
     )
   }
-  objective.append(objGrid)
-
-  const pad = createEl("div", {
-    id: "pad",
-    role: "application",
-    "aria-label": "Aim pad",
-  })
-  pad.append(
-    createEl("div", { class: "pad-arc" }),
-    createEl("div", { class: "pad-cross" }, "+"),
-    createEl("div", { id: "dot" }, "●"),
-    createEl("div", { class: "pad-hint" }, "drag to aim"),
+  targets.append(
+    grid,
+    createEl(
+      "div",
+      { class: "targets-idle" },
+      "targets unlock when the battle starts",
+    ),
   )
 
   const fire = createEl("button", { id: "fire", type: "button" }, "$ ./exploit")
@@ -109,7 +79,7 @@ export function ensureControllerDom(root) {
   )
   overlay.append(overlayBox)
 
-  root.append(hdr, objective, pad, fire, special, vote, me, feed, overlay)
+  root.append(hdr, targets, fire, special, vote, me, feed, overlay)
 }
 
 function resolveOverlay(status, connState) {
@@ -238,12 +208,17 @@ export function renderStatus(root, status, connState = "connected") {
     connEl.classList.toggle("low", (status.conn ?? 1) < 0.4)
   }
 
-  const pills = root.querySelectorAll(".obj-pill")
-  for (const pill of pills) {
-    const active = status?.objective === pill.dataset.obj
-    pill.classList.toggle("active", active)
-    pill.textContent = `${active ? "▸ " : ""}${pill.dataset.obj}`
+  const choices = status?.choices ?? []
+  // The turret's real target ("bot" while defending) lights up; the phone's own
+  // pick gets a marker so a player can see their choice even when it falls back.
+  const shooting = status?.target === "bot" ? "defend" : status?.target
+  for (const button of root.querySelectorAll(".target")) {
+    const which = button.dataset.target
+    button.hidden = !choices.includes(which)
+    button.classList.toggle("active", which === shooting)
+    button.classList.toggle("chosen", which === status?.choice)
   }
+  root.querySelector(".targets-idle").hidden = choices.length > 0
 
   const fireEl = root.querySelector("#fire")
   if (status) {

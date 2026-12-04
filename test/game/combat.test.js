@@ -32,11 +32,9 @@ const battleIn = (phase, players = 4, { bots = false } = {}) => {
   if (!bots) patch(game, "combat", { botTimer: 999 })
 }
 
+// Hold fire at the turret's automatic target (the phase's objective).
 const fireUp = (id = SHOOTER) =>
-  game
-    .notify("turretAim", { id, angle: Math.PI / 2 })
-    .notify("turretFire", { id, on: true })
-    .step()
+  game.notify("turretFire", { id, on: true }).step()
 
 const setFirewall = (fraction) =>
   patch(game, "boss", {
@@ -143,13 +141,29 @@ describe("shots and the boss", () => {
     game.check(boss().hp.core < boss().max.core, "the core takes damage")
   })
 
-  test("shots that hit nothing leave the screen", () => {
-    battleIn(1)
-    fireUp(IDS[0]) // slot 0, col 6: nothing above it
+  test("a shot flies over the building to the tower it was fired at", () => {
+    battleIn(2)
+    game.notify("turretTarget", { id: IDS[0], target: "cool1" }) // far left → far right
+    fireUp(IDS[0])
     game.notify("turretFire", { id: IDS[0], on: false })
     game.advance(2)
-    game.check(combat().shots.length === 0, "the shot is gone")
-    game.check(events(game, "shotHit").length === 0, "it hit nothing")
+    const hits = events(game, "shotHit")
+    expect(hits.map((h) => h.target)).toEqual(["cool1"])
+    game.check(combat().shots.length === 0, "the shot is spent")
+  })
+
+  test("aimed shots fly past bots", () => {
+    battleIn(1)
+    patch(game, "combat", {
+      bots: [{ id: 99, col: 54, row: 28, targetSlot: 6 }],
+    })
+    fireUp()
+    game.advance(0.4)
+    game.check(events(game, "botDestroyed").length === 0, "the bot survives")
+    game.check(
+      events(game, "shotHit")[0]?.target === "firewall",
+      "the wall is hit",
+    )
   })
 
   test("a shot moving many cells in one frame still meets the firewall", () => {
@@ -169,6 +183,7 @@ describe("bots", () => {
       bots: [{ id: 99, col: 54, row: 28, targetSlot: 6 }],
     })
     // when
+    game.notify("turretTarget", { id: SHOOTER, target: "defend" })
     fireUp()
     game.advance(0.4)
     // then

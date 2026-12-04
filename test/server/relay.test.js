@@ -59,15 +59,12 @@ test("forwards join and aim, answers ping locally, and drops oversized input", a
   ])
 })
 
-test.each(["", "?role=host&key=wrong"])(
-  "requires hello from phones (%s)",
-  async (query) => {
-    const player = await connect(query)
-    const closed = once(player.ws, "close")
-    player.send({ t: "aim", a: 1 })
-    expect((await closed)[0]).toBe(4000)
-  },
-)
+test("requires hello from phones", async () => {
+  const player = await connect()
+  const closed = once(player.ws, "close")
+  player.send({ t: "aim", a: 1 })
+  expect((await closed)[0]).toBe(4000)
+})
 
 test("reserves disconnected ids against the cap and releases expired reservations", async () => {
   const players = await Promise.all(Array.from({ length: 12 }, () => phone()))
@@ -136,4 +133,11 @@ test("drops a tight-loop burst and closes a flood sustained past the grace perio
     )
   }
   expect((await closed)[0]).toBe(4008)
+})
+
+test("a big screen with the wrong key is told so and closed", async () => {
+  const screen = await connect("?role=host&key=wrong")
+  const [code] = await once(screen.ws, "close")
+  expect(code).toBe(4005)
+  expect(screen.messages).toContainEqual({ t: "notHost" })
 })

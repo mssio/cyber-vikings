@@ -9,6 +9,7 @@ export const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 const MAX_OPTION_LENGTH = 16
+export const TARGETS = ["firewall", "cool0", "cool1", "core", "defend"]
 const encoder = new TextEncoder()
 
 const fail = (error) => ({ ok: false, error })
@@ -43,6 +44,8 @@ const PHONE = {
     typeof a === "number" && Number.isFinite(a)
       ? pass({ t: "aim", a })
       : fail("bad aim"),
+  target: ({ which }) =>
+    TARGETS.includes(which) ? pass({ t: "target", which }) : fail("bad target"),
   fire: ({ on }) =>
     typeof on === "boolean" ? pass({ t: "fire", on }) : fail("bad fire"),
   special: () => pass({ t: "special" }),

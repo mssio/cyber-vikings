@@ -3,7 +3,6 @@
 // TIMING.reserve seconds so a phone that comes back gets the same turret.
 
 import {
-  AIM,
   BOT,
   CONN,
   MAX_PLAYERS,
@@ -12,8 +11,8 @@ import {
   SLOT_ORDER,
   TIMING,
 } from "../constants.js"
+import { resolveTarget, TARGET_CHOICES } from "../geometry.js"
 
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 const tick = (value, dt) => Math.max(0, value - dt)
 
 function freeSlot(players) {
@@ -31,7 +30,8 @@ function createPlayer(id, name, slot) {
     dmg: 0,
     frozen: 0,
     down: 0,
-    aim: Math.PI / 2,
+    aim: Math.PI / 2, // where the turret points, worked out from `target`
+    target: "auto", // what the phone picked: "auto" or one of TARGET_CHOICES
     firing: false,
     cooldown: 0,
     offline: null,
@@ -60,10 +60,10 @@ export const Crew = {
     player.firing = false
   },
 
-  turretAim(entity, { id, angle } = {}) {
+  turretTarget(entity, { id, target } = {}) {
     const player = entity.players[id]
-    if (!player || !Number.isFinite(angle)) return
-    player.aim = clamp(angle, AIM.min, AIM.max)
+    if (!player || !TARGET_CHOICES.includes(target)) return
+    player.target = target
   },
 
   turretFire(entity, { id, on } = {}) {
@@ -99,10 +99,18 @@ export const Crew = {
       player.down = 0
       player.cooldown = 0
       player.firing = false
+      player.target = "auto"
     }
   },
 
-  update(entity, dt) {
+  update(entity, dt, api) {
+    const game = api.getEntity("game")
+    const world = {
+      phase: game?.phase ?? 1,
+      boss: api.getEntity("boss"),
+      bots: api.getEntity("combat")?.bots ?? [],
+    }
+
     for (const [id, player] of Object.entries(entity.players)) {
       if (player.offline !== null) {
         player.offline += dt
@@ -111,6 +119,9 @@ export const Crew = {
           continue
         }
       }
+
+      const aim = resolveTarget(player, world)
+      if (aim) player.aim = aim.angle
 
       player.cooldown = tick(player.cooldown, dt)
       player.frozen = tick(player.frozen, dt)

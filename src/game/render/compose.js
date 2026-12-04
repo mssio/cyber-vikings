@@ -453,6 +453,13 @@ function drawPlayers(grid, state, t, players) {
   }
 }
 
+// Shown instead of the join URL when this screen is not the host.
+function keyNotice(state) {
+  return state.screen?.hostError
+    ? ["WRONG HOST KEY: check HOST_KEY in .env", COLORS.red]
+    : ["open with ?host=<HOST_KEY>", COLORS.amber]
+}
+
 function drawFooter(grid, state, players, online, joinUrl, qrMat) {
   const totalDmg = players.reduce((sum, p) => sum + (p.dmg ?? 0), 0)
 
@@ -461,7 +468,8 @@ function drawFooter(grid, state, players, online, joinUrl, qrMat) {
   if (joinUrl) {
     grid.text(2, 38, `scan to join ▸ ${joinUrl}`.slice(0, 47), COLORS.cyan)
   } else {
-    grid.text(2, 38, "open with ?host=<HOST_KEY>", COLORS.amber)
+    const [notice, color] = keyNotice(state)
+    grid.text(2, 38, notice, color)
   }
 
   grid.text(
@@ -603,12 +611,8 @@ function drawLobbyOrCountdown(grid, state, t, players, online, joinUrl, qrMat) {
   if (joinUrl) {
     grid.text(infoCol, infoRow + 1, joinUrl.slice(0, maxTextW), COLORS.cyan)
   } else {
-    grid.text(
-      infoCol,
-      infoRow + 1,
-      "open with ?host=<HOST_KEY>".slice(0, maxTextW),
-      COLORS.amber,
-    )
+    const [notice, color] = keyNotice(state)
+    grid.text(infoCol, infoRow + 1, notice.slice(0, maxTextW), color)
   }
 
   const colStep = Math.max(22, Math.floor(maxTextW / 2))

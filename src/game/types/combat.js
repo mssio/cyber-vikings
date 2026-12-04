@@ -2,7 +2,12 @@
 // and the boss and tells them what happened; it never writes to them.
 
 import { BOT, GRID, PORT_COLS, PORT_ROW, SLOT_COLS } from "../constants.js"
-import { aimVector, regionAt, turretOrigin } from "../geometry.js"
+import {
+  aimVector,
+  regionAt,
+  resolveTarget,
+  turretOrigin,
+} from "../geometry.js"
 
 const SUB_STEP = 0.5 // cells: thinner than the 2-row firewall, so nothing tunnels
 const TOP_ROW = 4 // the header starts above this
@@ -27,11 +32,13 @@ function clear(entity) {
   entity.bots = []
 }
 
-function fireShots(entity, players, api) {
+function fireShots(entity, players, world, api) {
   for (const p of players) {
     if (!canFire(p)) continue
+    const aim = resolveTarget(p, world)
+    if (!aim) continue
     const { col, row } = turretOrigin(p.slot)
-    const { dc, dr } = aimVector(p.aim)
+    const { dc, dr } = aimVector(aim.angle)
     entity.shots.push({
       id: entity.nextId++,
       ownerId: p.id,
@@ -40,13 +47,16 @@ function fireShots(entity, players, api) {
       dc,
       dr,
       color: p.color,
+      target: aim.target, // the only thing this shot can hit
     })
     entity.fired += 1
     api.notify("playerFired", { id: p.id })
   }
 }
 
-// Walks a shot along its path; returns true when the shot is spent.
+// Walks a shot along its path; returns true when the shot is spent. A shot only
+// meets what it was fired at: aimed shots fly over the building and past bots,
+// defend shots fly past the datacenter.
 function moveShot(entity, shot, dt, boss, api) {
   const distance = Math.hypot(shot.dc, shot.dr) * dt
   const steps = Math.max(1, Math.ceil(distance / SUB_STEP))
@@ -57,6 +67,16 @@ function moveShot(entity, shot, dt, boss, api) {
     shot.col += stepCol
     shot.row += stepRow
     const { col, row, ownerId } = shot
+
+    if (offGrid(col, row)) return true
+
+    if (shot.target !== "bot") {
+      if (regionAt(col, row, boss) === shot.target) {
+        api.notify("shotHit", { target: shot.target, ownerId, col, row })
+        return true
+      }
+      continue
+    }
 
     const botIndex = entity.bots.findIndex(
       (bot) =>
@@ -71,14 +91,6 @@ function moveShot(entity, shot, dt, boss, api) {
         row: bot.row,
         ownerId,
       })
-      return true
-    }
-
-    if (offGrid(col, row)) return true
-
-    const target = regionAt(col, row, boss)
-    if (target) {
-      api.notify("shotHit", { target, ownerId, col, row })
       return true
     }
   }
@@ -148,7 +160,12 @@ export const Combat = {
     const players = onlinePlayers(api.getEntity("crew"))
     const boss = api.getEntity("boss")
 
-    fireShots(entity, players, api)
+    fireShots(
+      entity,
+      players,
+      { phase: game.phase, boss, bots: entity.bots },
+      api,
+    )
     moveShots(entity, dt, boss, api)
     spawnBots(entity, dt, game.phase, players)
     moveBots(entity, dt, players, api)

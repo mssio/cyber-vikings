@@ -42,6 +42,7 @@ test("maps each relay message to its engine event", () => {
   receive({ t: "join", id, name: "Ada" })
   for (const msg of [
     { t: "aim", a: 1 },
+    { t: "target", which: "defend" },
     { t: "fire", on: true },
     { t: "special" },
     { t: "vote", option: "OVERHEAT" },
@@ -51,6 +52,7 @@ test("maps each relay message to its engine event", () => {
   expect(engine.notify.mock.calls).toEqual([
     ["playerJoin", { id, name: "Ada" }],
     ["turretAim", { id, angle: 1 }],
+    ["turretTarget", { id, target: "defend" }],
     ["turretFire", { id, on: true }],
     ["playerSpecial", { id }],
     ["playerVote", { id, option: "OVERHEAT" }],
@@ -83,4 +85,30 @@ test("reconnects with backoff and clears known ids", () => {
   vi.advanceTimersByTime(100)
   expect(sockets[1].send).not.toHaveBeenCalled()
   expect(engine.notify).toHaveBeenLastCalledWith("playerLeave", { id })
+})
+
+test("a refused host key stops retrying and reports it", () => {
+  bridge.close()
+  const onRejected = vi.fn()
+  const opened = []
+  bridge = createBridge({
+    engine,
+    url: "ws://raid/ws",
+    statusFor,
+    onRejected,
+    WebSocketImpl: class extends EventTarget {
+      readyState = 1
+      send = vi.fn()
+      constructor() {
+        super()
+        opened.push(this)
+      }
+      close() {}
+    },
+  })
+  const refused = Object.assign(new Event("close"), { code: 4005 })
+  opened[0].dispatchEvent(refused)
+  vi.advanceTimersByTime(10_000)
+  expect(onRejected).toHaveBeenCalledOnce()
+  expect(opened).toHaveLength(1)
 })

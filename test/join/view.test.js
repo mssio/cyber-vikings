@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest"
 
-import { AIM } from "@/game/constants.js"
-import { aimAngleFromPoint, renderStatus } from "@/join/view.js"
+import { renderStatus } from "@/join/view.js"
 
 function makeRoot() {
   const root = document.createElement("div")
@@ -24,6 +23,9 @@ function makeStatus(overrides = {}) {
     down: 0,
     fireReady: true,
     objective: "FIREWALL",
+    choices: ["firewall", "defend"],
+    choice: "auto",
+    target: "firewall",
     feed: "ANA deleted a bot",
     ...overrides,
   }
@@ -37,7 +39,6 @@ describe("phone controller view", () => {
     const hdr = root.querySelector("#hdr")
     expect(hdr.textContent).toContain(">_ ANA")
     expect(hdr.textContent).toContain("conn 85%")
-    expect(root.querySelector("#objective").textContent).toContain("FIREWALL")
     expect(root.querySelector("#me").textContent).toContain("your dmg: 42")
     expect(root.querySelector("#me").textContent).toContain(
       "crew rank: #2 of 5",
@@ -136,17 +137,11 @@ describe("phone controller view", () => {
     expect(root.style.getPropertyValue("--me")).toBe("#ffd54f")
   })
 
-  test("idempotent: #fire and #pad element identity unchanged across 10 calls", () => {
+  test("idempotent: #fire and target buttons keep their identity", () => {
     const root = makeRoot()
     renderStatus(root, makeStatus(), "connected")
-
     const fireEl = root.querySelector("#fire")
-    const padEl = root.querySelector("#pad")
-    const dotEl = root.querySelector("#dot")
-    expect(fireEl).not.toBeNull()
-    expect(padEl).not.toBeNull()
-    expect(dotEl).not.toBeNull()
-
+    const defend = root.querySelector('[data-target="defend"]')
     for (let i = 0; i < 10; i++) {
       renderStatus(
         root,
@@ -154,23 +149,39 @@ describe("phone controller view", () => {
         i === 7 ? "reconnecting" : "connected",
       )
       expect(root.querySelector("#fire")).toBe(fireEl)
-      expect(root.querySelector("#pad")).toBe(padEl)
-      expect(root.querySelector("#dot")).toBe(dotEl)
+      expect(root.querySelector('[data-target="defend"]')).toBe(defend)
     }
   })
 
-  test("angle math: top center is pi/2, far right is AIM.min, far left is AIM.max", () => {
-    const rect = { left: 100, top: 200, width: 200, height: 200 }
+  test("shows only the targets that can be picked now", () => {
+    const root = makeRoot()
+    renderStatus(
+      root,
+      makeStatus({ choices: ["cool0", "cool1", "defend"], target: "cool1" }),
+    )
+    const visible = [...root.querySelectorAll(".target")]
+      .filter((b) => !b.hidden)
+      .map((b) => b.dataset.target)
+    expect(visible).toEqual(["cool0", "cool1", "defend"])
+    expect(root.querySelector('[data-target="cool1"]').classList).toContain(
+      "active",
+    )
+  })
 
-    // Top center: x = 200, y = 200
-    expect(aimAngleFromPoint(200, 200, rect)).toBeCloseTo(Math.PI / 2, 5)
-    // Far right: x = 300, y = 300
-    expect(aimAngleFromPoint(300, 300, rect)).toBeCloseTo(AIM.min, 5)
-    // Far left: x = 100, y = 300
-    expect(aimAngleFromPoint(100, 300, rect)).toBeCloseTo(AIM.max, 5)
-    // Below bottom-right clamps to AIM.min
-    expect(aimAngleFromPoint(280, 380, rect)).toBeCloseTo(AIM.min, 5)
-    // Below bottom-left clamps to AIM.max (never flips to far right)
-    expect(aimAngleFromPoint(120, 380, rect)).toBeCloseTo(AIM.max, 5)
+  test("defending lights up DEFEND and marks the player's pick", () => {
+    const root = makeRoot()
+    renderStatus(root, makeStatus({ choice: "defend", target: "bot" }))
+    const defend = root.querySelector('[data-target="defend"]')
+    expect(defend.classList).toContain("active")
+    expect(defend.classList).toContain("chosen")
+  })
+
+  test("outside battle the targets wait", () => {
+    const root = makeRoot()
+    renderStatus(root, makeStatus({ scene: "lobby", choices: [] }))
+    expect([...root.querySelectorAll(".target")].every((b) => b.hidden)).toBe(
+      true,
+    )
+    expect(root.querySelector(".targets-idle").hidden).toBe(false)
   })
 })

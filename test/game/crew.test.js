@@ -2,9 +2,9 @@ import { createGame } from "@inglorious/engine/test.js"
 import { beforeEach, describe, expect, test } from "vitest"
 
 import gameConfig from "@/game.ijs"
-import { AIM, PALETTE, SHOT } from "@/game/constants.js"
+import { PALETTE, SHOT } from "@/game/constants.js"
 
-import { IDS, join, player } from "./helpers.js"
+import { IDS, join, patch, player } from "./helpers.js"
 
 let game
 beforeEach(() => {
@@ -125,14 +125,28 @@ describe("leaving", () => {
 })
 
 describe("aim and fire", () => {
-  test("turretAim clamps to [0.15, π-0.15]", () => {
+  test("turretTarget keeps a valid choice and ignores junk", () => {
     join(game, 1)
-    game.notify("turretAim", { id: IDS[0], angle: -1 }).step()
-    game.check(player(game, IDS[0]).aim === AIM.min, "low angles clamp to min")
-    game.notify("turretAim", { id: IDS[0], angle: 4 }).step()
-    game.check(player(game, IDS[0]).aim === AIM.max, "high angles clamp to max")
-    game.notify("turretAim", { id: IDS[0], angle: 1 }).step()
-    game.check(player(game, IDS[0]).aim === 1, "angles in range are kept")
+    game.notify("turretTarget", { id: IDS[0], target: "defend" }).step()
+    game.check(player(game, IDS[0]).target === "defend", "defend is kept")
+    game.notify("turretTarget", { id: IDS[0], target: "__proto__" }).step()
+    game.check(player(game, IDS[0]).target === "defend", "junk is ignored")
+  })
+
+  test("the turret turns toward its target", () => {
+    join(game, 1) // slot 0, far left
+    game.notify("battleStart").step()
+    patch(game, "game", { state: "battle", phase: 2 })
+    game.notify("turretTarget", { id: IDS[0], target: "cool1" }).step(2)
+    const { aim } = player(game, IDS[0])
+    game.check(aim > 0 && aim < Math.PI / 2, "it points up and to the right")
+  })
+
+  test("a new battle resets the choice to auto", () => {
+    join(game, 1)
+    game.notify("turretTarget", { id: IDS[0], target: "defend" }).step()
+    game.notify("battleStart").step()
+    game.check(player(game, IDS[0]).target === "auto", "back to auto")
   })
 
   test("turretFire sets firing", () => {

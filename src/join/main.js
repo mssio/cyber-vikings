@@ -2,12 +2,7 @@ import "./style.css"
 
 import { NAME_RE } from "../net/protocol.js"
 import { connect } from "./connection.js"
-import {
-  aimAngleFromPoint,
-  ensureControllerDom,
-  positionAimDot,
-  renderStatus,
-} from "./view.js"
+import { ensureControllerDom, renderStatus } from "./view.js"
 
 const STORAGE_ID = "omnimind.id"
 const STORAGE_NAME = "omnimind.name"
@@ -111,37 +106,20 @@ function buildJoinForm(initialName) {
 
 function bindControls(controllerEl, send) {
   ensureControllerDom(controllerEl)
-  const pad = controllerEl.querySelector("#pad")
-  const dot = controllerEl.querySelector("#dot")
   const fire = controllerEl.querySelector("#fire")
 
-  let aimPointerId = null
-  const updateAim = (event) => {
-    const rect = pad.getBoundingClientRect()
-    const angle = aimAngleFromPoint(event.clientX, event.clientY, rect)
-    positionAimDot(dot, angle)
-    send({ t: "aim", a: angle })
+  // Tap a target: the turret turns to it on the big screen. Marked chosen right
+  // away; the next status confirms it.
+  for (const button of controllerEl.querySelectorAll(".target")) {
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault()
+      for (const other of controllerEl.querySelectorAll(".target")) {
+        other.classList.toggle("chosen", other === button)
+      }
+      send({ t: "target", which: button.dataset.target })
+      navigator.vibrate?.(15)
+    })
   }
-
-  pad.addEventListener("pointerdown", (event) => {
-    event.preventDefault()
-    aimPointerId = event.pointerId
-    pad.setPointerCapture?.(event.pointerId)
-    updateAim(event)
-  })
-
-  pad.addEventListener("pointermove", (event) => {
-    if (event.pointerId !== aimPointerId) return
-    event.preventDefault()
-    updateAim(event)
-  })
-
-  const releaseAim = (event) => {
-    if (event.pointerId !== aimPointerId) return
-    aimPointerId = null
-  }
-  pad.addEventListener("pointerup", releaseAim)
-  pad.addEventListener("pointercancel", releaseAim)
 
   let firing = false
   const startFire = (event) => {

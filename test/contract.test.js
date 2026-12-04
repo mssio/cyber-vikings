@@ -12,6 +12,7 @@ describe("phone protocol", () => {
     { t: "hello", id: ID, name: "Ana_01" },
     { t: "aim", a: 1.2 },
     { t: "fire", on: true },
+    { t: "target", which: "cool1" },
     { t: "special" },
     { t: "vote", option: "OVERHEAT" },
     { t: "ping" },
@@ -31,6 +32,7 @@ describe("phone protocol", () => {
     ["infinite angle", '{"t":"aim","a":1e309}'],
     ["non-v4 id", JSON.stringify({ t: "hello", id: "1234", name: "Ana" })],
     ["array", "[1,2]"],
+    ["unknown target", JSON.stringify({ t: "target", which: "toString" })],
     ["prototype type", JSON.stringify({ t: "toString" })],
   ])("rejects %s", (_, raw) => {
     expect(parsePhoneMessage(raw).ok).toBe(false)

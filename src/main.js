@@ -22,6 +22,10 @@ if (hostKey) {
     engine,
     url: `${wsBase}/ws?role=host&key=${encodeURIComponent(hostKey)}`,
     statusFor,
+    // The relay refused the key: drop the QR (phones would find no game) and
+    // say so on screen.
+    onRejected: () =>
+      engine.notify("patch", { id: "screen", publicUrl: "", hostError: true }),
   })
   showJoinUrl()
 }
@@ -31,6 +35,7 @@ if (hostKey) {
 // can still use this page's own address.
 async function showJoinUrl() {
   const publicUrl = await fetchPublicUrl()
+  if (engine.getState().screen?.hostError) return
   setPublicUrl(publicUrl ?? location.origin)
   if (!publicUrl) {
     const timer = setInterval(async () => {
