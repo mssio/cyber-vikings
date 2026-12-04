@@ -2,7 +2,13 @@ import { createGame } from "@inglorious/engine/test.js"
 import { describe, expect, test } from "vitest"
 
 import gameConfig from "@/game.ijs"
-import { firewallCellAlive, hpScale } from "@/game/constants.js"
+import {
+  BASE_HP,
+  firewallCellAlive,
+  hpScale,
+  PHASE_SECONDS,
+  SHOT,
+} from "@/game/constants.js"
 import { parseHostMessage, parsePhoneMessage } from "@/net/protocol.js"
 
 const ID = "3f1c2a9e-8b4d-4c1a-9e2f-7a6b5c4d3e2f"
@@ -68,8 +74,21 @@ describe("constants", () => {
 
   test("HP scales with the crew, never below one player", () => {
     expect(hpScale(1)).toBe(1)
-    expect(hpScale(4)).toBeCloseTo(2.2)
+    expect(hpScale(4)).toBe(4)
     expect(hpScale(0)).toBe(1)
+  })
+
+  test("a crew holding fire clears each phase in PHASE_SECONDS", () => {
+    const dps = SHOT.damage / SHOT.cooldown
+    for (const players of [1, 4, 12]) {
+      const scale = hpScale(players)
+      const firewall = BASE_HP.firewall * scale
+      const towers = (BASE_HP.cool0 + BASE_HP.cool1) * scale
+      const core = BASE_HP.core * scale
+      for (const hp of [firewall, towers, core]) {
+        expect(hp / (dps * players)).toBeCloseTo(PHASE_SECONDS)
+      }
+    }
   })
 })
 

@@ -29,12 +29,12 @@ describe("hp", () => {
     // when
     game.notify("battleStart").step()
     // then
-    // 4 players scale every part's base HP by 0.6 + 0.4 × 4 = 2.2
+    // base HP is per player, so 4 players face 4 × base
     expect(boss().max).toEqual({
-      firewall: Math.round(BASE_HP.firewall * 2.2),
-      cool0: Math.round(BASE_HP.cool0 * 2.2),
-      cool1: Math.round(BASE_HP.cool1 * 2.2),
-      core: Math.round(BASE_HP.core * 2.2),
+      firewall: BASE_HP.firewall * 4,
+      cool0: BASE_HP.cool0 * 4,
+      cool1: BASE_HP.cool1 * 4,
+      core: BASE_HP.core * 4,
     })
     expect(boss().hp).toEqual(boss().max)
   })

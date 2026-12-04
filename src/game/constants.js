@@ -35,8 +35,18 @@ export const REGIONS = {
 export const PORT_COLS = [38, 50, 61]
 export const PORT_ROW = 23
 
-export const BASE_HP = { firewall: 140, cool0: 65, cool1: 65, core: 140 }
 export const SHOT = { speed: 40, cooldown: 1 / 3, damage: 1 } // speed in cells/s
+
+// HP is per player: each phase falls in PHASE_SECONDS when the whole crew holds
+// fire on it. The two cooling towers share one phase, so each gets half.
+export const PHASE_SECONDS = 20
+const PHASE_HP = Math.round((PHASE_SECONDS * SHOT.damage) / SHOT.cooldown) // 60
+export const BASE_HP = {
+  firewall: PHASE_HP,
+  cool0: PHASE_HP / 2,
+  cool1: PHASE_HP / 2,
+  core: PHASE_HP,
+}
 export const BOT = {
   speed: 2.4,
   steer: 0.7,
@@ -51,7 +61,7 @@ export const TRAINING = { start: 0.1, rate: 0.005, rateCore: 0.006 }
 export const TIMING = { countdown: 3, result: 8, reserve: 60, statusMs: 100 }
 export const AIM = { min: 0.15, max: Math.PI - 0.15 } // radians, 0 = right, π/2 = up
 
-export const hpScale = (players) => 0.6 + 0.4 * Math.max(1, players)
+export const hpScale = (players) => Math.max(1, players)
 
 // Same hash as the mockup: a firewall column survives while its hash is below the
 // firewall's remaining HP fraction, so gaps open in a stable, scattered pattern.

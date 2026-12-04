@@ -29,19 +29,32 @@ test("a full round never gets stuck and every phone sees its end", () => {
   }
 })
 
-test("a crew that holds fire on auto targets wins, but not instantly", () => {
-  // given
-  join(game, 4)
-  game.notify("roundStart").advance(4)
-  // when
-  IDS.slice(0, 4).forEach((id) => game.notify("turretFire", { id, on: true }))
-  let seconds = 0
-  while (game.entity("game").state === "battle" && seconds < 240) {
-    game.advance(1)
-    seconds += 1
-  }
-  // then
-  game.check(game.entity("game").state === "win", "the crew wins")
-  game.check(seconds >= 90, "a round lasts at least 90 s")
-  game.check(game.entity("game").training < 0.9, "with some margin left")
-})
+test.each([1, 4, 8])(
+  "%i players holding fire on auto clear each phase in 20 s when no bot gets through",
+  (players) => {
+    // given
+    join(game, players)
+    game.notify("roundStart").advance(4)
+    // when
+    IDS.slice(0, players).forEach((id) =>
+      game.notify("turretFire", { id, on: true }),
+    )
+    const phaseTimes = { 1: 0, 2: 0, 3: 0 }
+    const FRAMES = 6
+    const STEP = FRAMES * 0.016 // the test helper steps 16 ms frames
+    let elapsed = 0
+    while (game.entity("game").state === "battle" && elapsed < 240) {
+      phaseTimes[game.entity("game").phase] += STEP
+      game.notify("patch", { id: "combat", bots: [] })
+      game.step(FRAMES)
+      elapsed += STEP
+    }
+    // then
+    game.check(game.entity("game").state === "win", "the crew wins")
+    for (const phase of [1, 2, 3]) {
+      // 20 s of damage, plus each shot's flight and shots still in the air when a tower falls
+      expect(phaseTimes[phase], `phase ${phase}`).toBeGreaterThanOrEqual(19.5)
+      expect(phaseTimes[phase], `phase ${phase}`).toBeLessThan(24)
+    }
+  },
+)
