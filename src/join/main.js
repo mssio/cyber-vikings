@@ -67,7 +67,7 @@ function buildJoinForm(initialName) {
 
   const title = document.createElement("h1")
   title.className = "join-title"
-  title.textContent = ">_ OMNIMIND RAID"
+  title.textContent = ">_ CYBER VIKINGS"
 
   const sub = document.createElement("p")
   sub.className = "join-sub"

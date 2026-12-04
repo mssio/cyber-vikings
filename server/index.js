@@ -27,7 +27,7 @@ const app = await createServer({
   quickTunnelMetrics: QUICK_TUNNEL_METRICS,
   distDir: DIST_DIR,
 })
-process.stdout.write(`OMNIMIND Raid listening on port ${app.port}\n`)
+process.stdout.write(`Cyber Vikings listening on port ${app.port}\n`)
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, () => void app.close())
 }

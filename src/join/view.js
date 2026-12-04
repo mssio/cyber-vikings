@@ -146,7 +146,7 @@ function resolveOverlay(status, connState) {
     const crewCount = status.crew ?? 1
     return {
       mode: "lobby",
-      title: "OMNIMIND RAID",
+      title: "CYBER VIKINGS",
       body: "connected ✓, waiting for host",
       sub: `turret #${slotNum} · crew ${crewCount}/${MAX_PLAYERS}`,
     }

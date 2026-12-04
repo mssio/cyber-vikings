@@ -4,7 +4,7 @@ A game made with the [Inglorious Engine](https://inglorious-engine.vercel.app/),
 
 It starts as a small, complete game: collect coins before the time runs out. Every coin is worth as many points as your level, and every 5 points takes you up a level. Move with the arrow keys, WASD, a gamepad or a finger; press Space, the gamepad's A button or tap to play again.
 
-## Run OMNIMIND Raid
+## Run Cyber Vikings
 
 Generate a local host key and start the game on Docker Compose.
 

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "type": "module",
   "private": true,
-  "description": "OMNIMIND Raid: an ASCII co-op boss raid played from phones",
+  "description": "Cyber Vikings: an ASCII co-op boss raid played from phones",
   "author": "",
   "license": "MIT",
   "scripts": {
