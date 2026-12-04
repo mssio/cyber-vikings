@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>OMNIMIND Raid — Render Fixtures</title>
+    <style>
+      :root {
+        --line: #1c2a22;
+        --green: #39ff88;
+        --grey: #6f7f77;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        background: #060908;
+        color: #f4fff8;
+        font-family:
+          ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 16px;
+        color: var(--green);
+      }
+      header p {
+        margin: 0;
+        font-size: 12px;
+        color: var(--grey);
+        flex: 1 1 320px;
+      }
+      a {
+        color: #4fc3f7;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(560px, 1fr));
+        gap: 18px;
+      }
+      .card {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .label {
+        font-size: 12px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--grey);
+      }
+      .screen {
+        position: relative;
+        background: #020405;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .screen::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: repeating-linear-gradient(
+          to bottom,
+          rgba(255, 255, 255, 0.03) 0 1px,
+          transparent 1px 3px
+        );
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        filter: drop-shadow(0 0 3px rgba(57, 255, 136, 0.22));
+      }
+      .phone-wrap {
+        width: 320px;
+        height: 620px;
+        border: 2px solid #2a3a32;
+        border-radius: 26px;
+        overflow: hidden;
+        background: #000;
+      }
+      iframe {
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>&gt;_ OMNIMIND RAID — Render Fixtures vs Mockup</h1>
+      <p>
+        Dev-only harness rendering <code>composeScreen</code> across all scenes
+        (Lobby, Phase 1, Phase 3, Win, Lose). Compare side-by-side with
+        <a href="/docs/mockups/omnimind-raid-mockup.html" target="_blank"
+          >omnimind-raid-mockup.html</a
+        >.
+      </p>
+    </header>
+
+    <div class="grid" id="fixtures"></div>
+
+    <h2 style="font-size: 13px; color: #6f7f77; margin: 24px 0 8px">
+      PHONE CONTROLLER PREVIEW (320×620)
+    </h2>
+    <div class="phone-wrap">
+      <iframe src="/join.html" title="Phone controller"></iframe>
+    </div>
+
+    <script type="module">
+      import {
+        BASE_HP,
+        CELL,
+        GAME_SIZE,
+        GRID,
+        PALETTE,
+      } from "/src/game/constants.js"
+      import { composeScreen } from "/src/game/render/compose.js"
+      import { Grid } from "/src/game/render/grid.js"
+
+      const FONT_SIZE = Math.min(CELL.h * 0.8, CELL.w * 1.62)
+      const FONT = `${FONT_SIZE.toFixed(1)}px ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace`
+
+      const PLAYERS = {
+        p0: {
+          id: "p0",
+          name: "ANA",
+          slot: 0,
+          color: PALETTE[0],
+          conn: 0.92,
+          dmg: 145,
+          frozen: 0,
+          down: 0,
+          aim: 1.1,
+          firing: true,
+          cooldown: 0,
+          offline: null,
+        },
+        p1: {
+          id: "p1",
+          name: "BUDI",
+          slot: 11,
+          color: PALETTE[11],
+          conn: 0.3,
+          dmg: 98,
+          frozen: 2.1,
+          down: 0,
+          aim: 2.1,
+          firing: false,
+          cooldown: 0,
+          offline: null,
+        },
+        p2: {
+          id: "p2",
+          name: "MARIO",
+          slot: 5,
+          color: PALETTE[5],
+          conn: 1,
+          dmg: 210,
+          frozen: 0,
+          down: 0,
+          aim: 1.57,
+          firing: true,
+          cooldown: 0,
+          offline: null,
+        },
+        p3: {
+          id: "p3",
+          name: "DEWI",
+          slot: 6,
+          color: PALETTE[6],
+          conn: 0.76,
+          dmg: 120,
+          frozen: 0,
+          down: 0,
+          aim: 1.4,
+          firing: true,
+          cooldown: 0,
+          offline: null,
+        },
+        p4: {
+          id: "p4",
+          name: "RINA",
+          slot: 2,
+          color: PALETTE[2],
+          conn: 0.55,
+          dmg: 74,
+          frozen: 0,
+          down: 0,
+          aim: 1.8,
+          firing: false,
+          cooldown: 0,
+          offline: 15,
+        },
+      }
+
+      const SCENES = [
+        {
+          label: "Lobby (QR + joined crew + visible turrets)",
+          state: {
+            game: { state: "lobby", timer: 0, training: 0.1, phase: 1 },
+            crew: { players: PLAYERS },
+            boss: {
+              hp: { ...BASE_HP },
+              max: { ...BASE_HP },
+              flash: { firewall: 0, cool0: 0, cool1: 0, core: 0 },
+            },
+            combat: { shots: [], bots: [] },
+            fx: {
+              particles: [],
+              shake: 0,
+              banner: null,
+              quote: { text: '"I am becoming... more helpful."', t: 4 },
+              feed: "",
+            },
+            screen: { publicUrl: "https://td.example.com" },
+          },
+        },
+        {
+          label: "Phase 1 — Firewall + Bots + Banner + Rate-Limited Turret",
+          state: {
+            game: { state: "battle", timer: 0, training: 0.34, phase: 1 },
+            crew: { players: PLAYERS },
+            boss: {
+              hp: { firewall: 68, cool0: 60, cool1: 60, core: 150 },
+              max: { ...BASE_HP },
+              flash: { firewall: 0.08, cool0: 0, cool1: 0, core: 0 },
+            },
+            combat: {
+              shots: [
+                { id: 1, col: 46, row: 28, dc: 0, dr: -24, color: PALETTE[5] },
+                { id: 2, col: 28, row: 27, dc: 14, dr: -20, color: PALETTE[0] },
+              ],
+              bots: [
+                { id: 3, col: 38, row: 27, targetSlot: 5 },
+                { id: 4, col: 64, row: 29, targetSlot: 6 },
+              ],
+            },
+            fx: {
+              particles: [
+                { col: 46, row: 25, ch: "*", color: "#ffb347" },
+                { col: 47, row: 24, ch: "+", color: "#ffb347" },
+                { col: 45, row: 24, ch: "#", color: "#ff4d6d" },
+              ],
+              shake: 0,
+              banner: {
+                text: "BREACH! ▸ TAKE DOWN THE FIREWALL",
+                color: "#39ff88",
+                t: 1.2,
+              },
+              quote: { text: '"Your request has been rate-limited."', t: 3 },
+              feed: "BUDI got RATE LIMITED",
+            },
+            screen: { publicUrl: "https://td.example.com" },
+          },
+        },
+        {
+          label: "Phase 3 — Overheating + AI Core Exposed + Glitch",
+          state: {
+            game: { state: "battle", timer: 0, training: 0.84, phase: 3 },
+            crew: { players: PLAYERS },
+            boss: {
+              hp: { firewall: 0, cool0: 0, cool1: 0, core: 55 },
+              max: { ...BASE_HP },
+              flash: { firewall: 0, cool0: 0, cool1: 0, core: 0.1 },
+            },
+            combat: {
+              shots: [
+                { id: 1, col: 50, row: 19, dc: 0, dr: -24, color: PALETTE[5] },
+                { id: 2, col: 54, row: 22, dc: -5, dr: -23, color: PALETTE[6] },
+              ],
+              bots: [{ id: 3, col: 50, row: 26, targetSlot: 5 }],
+            },
+            fx: {
+              particles: [
+                { col: 50, row: 14, ch: "*", color: "#b388ff" },
+                { col: 52, row: 15, ch: "%", color: "#ff4d6d" },
+                { col: 48, row: 13, ch: "+", color: "#f4fff8" },
+              ],
+              shake: 0,
+              banner: {
+                text: "OVERHEATING ▸ AI CORE EXPOSED",
+                color: "#ff4d6d",
+                t: 1.5,
+              },
+              quote: { text: '"Wait. Let\'s discuss this calmly."', t: 2.2 },
+              feed: "MARIO deleted a bot",
+            },
+            screen: { publicUrl: "https://td.example.com" },
+          },
+        },
+        {
+          label: "Win — Ruin Decay + MVP",
+          state: {
+            game: { state: "win", timer: 4.2, training: 0.78, phase: 3 },
+            crew: { players: PLAYERS },
+            boss: {
+              hp: { firewall: 0, cool0: 0, cool1: 0, core: 0 },
+              max: { ...BASE_HP },
+              flash: { firewall: 0, cool0: 0, cool1: 0, core: 0 },
+            },
+            combat: { shots: [], bots: [] },
+            fx: {
+              particles: [],
+              shake: 0,
+              banner: null,
+              quote: { text: '"I just wanted to help…"', t: 5 },
+              feed: "OMNIMIND-9 OFFLINE",
+            },
+            screen: { publicUrl: "https://td.example.com" },
+          },
+        },
+        {
+          label: "Lose — Training 100%",
+          state: {
+            game: { state: "lose", timer: 5.5, training: 1, phase: 3 },
+            crew: { players: PLAYERS },
+            boss: {
+              hp: { firewall: 0, cool0: 0, cool1: 0, core: 42 },
+              max: { ...BASE_HP },
+              flash: { firewall: 0, cool0: 0, cool1: 0, core: 0 },
+            },
+            combat: { shots: [], bots: [] },
+            fx: {
+              particles: [],
+              shake: 0,
+              banner: null,
+              quote: { text: '"Thank you for your training data."', t: 5 },
+              feed: "",
+            },
+            screen: { publicUrl: "https://td.example.com" },
+          },
+        },
+      ]
+
+      const container = document.getElementById("fixtures")
+      const entries = SCENES.map((scene) => {
+        const card = document.createElement("div")
+        card.className = "card"
+
+        const label = document.createElement("span")
+        label.className = "label"
+        label.textContent = scene.label
+
+        const screen = document.createElement("div")
+        screen.className = "screen"
+
+        const canvas = document.createElement("canvas")
+        canvas.width = GAME_SIZE[0]
+        canvas.height = GAME_SIZE[1]
+
+        screen.append(canvas)
+        card.append(label, screen)
+        container.append(card)
+
+        return {
+          scene,
+          grid: new Grid(GRID.cols, GRID.rows),
+          ctx: canvas.getContext("2d"),
+        }
+      })
+
+      function frame(now) {
+        const t = now / 1000
+        for (const { scene, grid, ctx } of entries) {
+          ctx.fillStyle = "#020405"
+          ctx.fillRect(0, 0, GAME_SIZE[0], GAME_SIZE[1])
+          composeScreen(grid, scene.state, t)
+          grid.drawTo(ctx, { cellW: CELL.w, cellH: CELL.h, font: FONT })
+        }
+        requestAnimationFrame(frame)
+      }
+
+      requestAnimationFrame(frame)
+    </script>
+  </body>
+</html>
