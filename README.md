@@ -4,24 +4,44 @@ A game made with the [Inglorious Engine](https://inglorious-engine.vercel.app/),
 
 It starts as a small, complete game: collect coins before the time runs out. Every coin is worth as many points as your level, and every 5 points takes you up a level. Move with the arrow keys, WASD, a gamepad or a finger; press Space, the gamepad's A button or tap to play again.
 
-## Getting started
+## Run OMNIMIND Raid
+
+Generate a local host key and start the game on Docker Compose.
 
 ```sh
-pnpm install
-pnpm dev
+cp .env.example .env
+sed -i "s/^HOST_KEY=.*/HOST_KEY=$(openssl rand -hex 16)/" .env
+docker compose up -d --build game
 ```
 
-| Command           | What it does                                  |
-| ----------------- | --------------------------------------------- |
-| `pnpm dev`        | Runs the game, reloading on every save        |
-| `pnpm test`       | Runs the tests in `test/` once                |
-| `pnpm test:watch` | Runs the tests again on every save            |
-| `pnpm build`      | Builds the game into `dist/`, ready to deploy |
-| `pnpm preview`    | Serves the build                              |
-| `pnpm lint`       | Checks the code                               |
-| `pnpm format`     | Formats the code                              |
+On the projector machine, open `http://localhost:3000/?host=<HOST_KEY>` with the key from your local `.env`. Phones open `/join` from the QR code. For LAN-only play, set `PUBLIC_URL` to the machine's reachable LAN origin, such as `http://192.168.1.20:3000`, and recreate `game` after changing it.
 
-With `devMode: true` on the `game` entity, the [Redux DevTools](https://github.com/reduxjs/redux-devtools) show every event and entity.
+### Named Cloudflare Tunnel
+
+In the Cloudflare Zero Trust dashboard, create a tunnel and route your public hostname to `http://game:3000`. Set `TUNNEL_TOKEN` to the tunnel token and `PUBLIC_URL` to your HTTPS hostname in `.env`. Then run `docker compose up -d --build`. The default stack starts both `game` and `tunnel`. With an empty token, the tunnel service restarts and the local game remains available.
+
+### Quick tunnel
+
+Leave `PUBLIC_URL` empty and set `QUICK_TUNNEL_METRICS=http://tunnel-quick:2000` in `.env`.
+
+```sh
+docker compose --profile quick up -d --build game tunnel-quick
+curl -fsS http://localhost:3000/config.json
+```
+
+Wait for `publicUrl` to contain the temporary HTTPS address before opening the projector page. If it stays empty, find the HTTPS address in `docker compose --profile quick logs tunnel-quick`, set it as `PUBLIC_URL` in `.env`, and run `docker compose --profile quick up -d game`. Reopen the projector page to load the updated QR code. A new quick tunnel can receive a different address.
+
+Run `docker compose --profile quick down` to stop the stack.
+
+### Development and smoke test
+
+Run `pnpm install` and `pnpm dev`. Vite proxies the relay and config to port 3000. For a built game outside Docker, run `pnpm build` and `node --env-file=.env server/index.js`.
+
+```sh
+node scripts/smoke.mjs http://localhost:3000 "$(sed -n 's/^HOST_KEY=//p' .env)"
+```
+
+To check the tunnel, use the public HTTPS origin in the same command. The smoke test checks phone join, aim and status routing. Run `pnpm test` for the test suite and `pnpm lint` for lint checks.
 
 ## How it works
 
