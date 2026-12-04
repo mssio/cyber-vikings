@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test } from "vitest"
 
 import gameConfig from "@/game.ijs"
 import { PALETTE, SHOT } from "@/game/constants.js"
+import { resolveTarget } from "@/game/geometry.js"
 
 import { IDS, join, patch, player } from "./helpers.js"
 
@@ -127,10 +128,54 @@ describe("leaving", () => {
 describe("aim and fire", () => {
   test("turretTarget keeps a valid choice and ignores junk", () => {
     join(game, 1)
+    game.notify("battleStart").step()
+    patch(game, "game", { state: "battle", phase: 1 })
     game.notify("turretTarget", { id: IDS[0], target: "defend" }).step()
     game.check(player(game, IDS[0]).target === "defend", "defend is kept")
     game.notify("turretTarget", { id: IDS[0], target: "__proto__" }).step()
     game.check(player(game, IDS[0]).target === "defend", "junk is ignored")
+  })
+
+  test("a target that is not available cannot be picked", () => {
+    join(game, 1)
+    game.notify("turretTarget", { id: IDS[0], target: "defend" }).step()
+    game.check(player(game, IDS[0]).target === "auto", "nothing before battle")
+    game.notify("battleStart").step()
+    patch(game, "game", { state: "battle", phase: 1 })
+    game.notify("turretTarget", { id: IDS[0], target: "core" }).step()
+    game.check(player(game, IDS[0]).target === "auto", "core is not up yet")
+    patch(game, "game", { phase: 2 })
+    patch(game, "boss", { hp: { ...game.entity("boss").hp, cool0: 0 } })
+    game.notify("turretTarget", { id: IDS[0], target: "cool0" }).step()
+    game.check(player(game, IDS[0]).target === "auto", "a fallen tower is out")
+  })
+
+  test("a picked target that falls moves the turret to what is left", () => {
+    join(game, 1) // slot 0, far left: auto would pick cool0 first
+    game.notify("battleStart").step()
+    patch(game, "game", { state: "battle", phase: 2 })
+    game.notify("turretTarget", { id: IDS[0], target: "cool0" }).step()
+    game.check(player(game, IDS[0]).target === "cool0", "cool0 is picked")
+    // when
+    patch(game, "boss", { hp: { ...game.entity("boss").hp, cool0: 0 } })
+    game.step()
+    // then
+    game.check(player(game, IDS[0]).target === "auto", "the pick hands over")
+    const aim = resolveTarget(player(game, IDS[0]), {
+      phase: 2,
+      boss: game.entity("boss"),
+    })
+    game.check(aim.target === "cool1", "and the turret moves to cool1")
+  })
+
+  test("a picked target from an ended phase moves on to the next one", () => {
+    join(game, 1)
+    game.notify("battleStart").step()
+    patch(game, "game", { state: "battle", phase: 1 })
+    game.notify("turretTarget", { id: IDS[0], target: "firewall" }).step()
+    patch(game, "game", { phase: 2 })
+    game.step()
+    game.check(player(game, IDS[0]).target === "auto", "the pick is dropped")
   })
 
   test("the turret turns toward its target", () => {
@@ -144,6 +189,8 @@ describe("aim and fire", () => {
 
   test("a new battle resets the choice to auto", () => {
     join(game, 1)
+    game.notify("battleStart").step()
+    patch(game, "game", { state: "battle", phase: 1 })
     game.notify("turretTarget", { id: IDS[0], target: "defend" }).step()
     game.notify("battleStart").step()
     game.check(player(game, IDS[0]).target === "auto", "back to auto")

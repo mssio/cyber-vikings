@@ -11,9 +11,17 @@ import {
   SLOT_ORDER,
   TIMING,
 } from "../constants.js"
-import { resolveTarget, TARGET_CHOICES } from "../geometry.js"
+import { choicesFor, resolveTarget } from "../geometry.js"
 
 const tick = (value, dt) => Math.max(0, value - dt)
+
+// What a phone may pick right now: nothing outside a battle, and only live targets.
+function availableChoices(api) {
+  const game = api.getEntity("game")
+  const boss = api.getEntity("boss")
+  if (game?.state !== "battle" || !boss) return []
+  return choicesFor(game.phase, boss)
+}
 
 function freeSlot(players) {
   const taken = new Set(Object.values(players).map((p) => p.slot))
@@ -60,9 +68,9 @@ export const Crew = {
     player.firing = false
   },
 
-  turretTarget(entity, { id, target } = {}) {
+  turretTarget(entity, { id, target } = {}, api) {
     const player = entity.players[id]
-    if (!player || !TARGET_CHOICES.includes(target)) return
+    if (!player || !availableChoices(api).includes(target)) return
     player.target = target
   },
 
@@ -110,6 +118,7 @@ export const Crew = {
       boss: api.getEntity("boss"),
       bots: api.getEntity("combat")?.bots ?? [],
     }
+    const choices = game?.state === "battle" ? availableChoices(api) : null
 
     for (const [id, player] of Object.entries(entity.players)) {
       if (player.offline !== null) {
@@ -118,6 +127,16 @@ export const Crew = {
           delete entity.players[id]
           continue
         }
+      }
+
+      // A picked target that fell (or whose phase ended) hands over to auto,
+      // which moves on to whatever is still standing.
+      if (
+        choices &&
+        player.target !== "auto" &&
+        !choices.includes(player.target)
+      ) {
+        player.target = "auto"
       }
 
       const aim = resolveTarget(player, world)
