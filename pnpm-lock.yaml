@@ -167,17 +167,17 @@ importers:
   .:
     dependencies:
       '@inglorious/engine':
-        specifier: ^24.12.0
-        version: 24.12.0(@inglorious/store@12.9.6(@inglorious/utils@5.10.0))(vitest@5.1.2(jsdom@31.0.1)(vite@8.4.1(yaml@2.9.1)))
+        specifier: ^24.19.0
+        version: 24.19.0(@inglorious/store@12.11.1(@inglorious/utils@5.13.0))(vitest@5.1.2(jsdom@31.0.1)(vite@8.4.1(yaml@2.9.1)))
       '@inglorious/renderer-2d':
-        specifier: ^22.3.0
-        version: 22.3.0(@inglorious/engine@24.12.0(@inglorious/store@12.9.6(@inglorious/utils@5.10.0))(vitest@5.1.2(jsdom@31.0.1)(vite@8.4.1(yaml@2.9.1))))(@inglorious/utils@5.10.0)
+        specifier: ^22.9.1
+        version: 22.9.1(@inglorious/engine@24.19.0(@inglorious/store@12.11.1(@inglorious/utils@5.13.0))(vitest@5.1.2(jsdom@31.0.1)(vite@8.4.1(yaml@2.9.1))))(@inglorious/utils@5.13.0)
       '@inglorious/store':
-        specifier: ^12.9.6
-        version: 12.9.6(@inglorious/utils@5.10.0)
+        specifier: ^12.11.1
+        version: 12.11.1(@inglorious/utils@5.13.0)
       '@inglorious/utils':
-        specifier: ^5.10.0
-        version: 5.10.0
+        specifier: ^5.13.0
+        version: 5.13.0
       qrcode-generator:
         specifier: ^2.0.4
         version: 2.0.4
@@ -407,11 +407,11 @@ packages:
   '@inglorious/babel-preset-inglorious-script@1.0.10':
     resolution: {integrity: sha512-22fVm/e0oXD8e5/aCVlfZXh/Tfe30NDL8VVoI4XBTerqqlCMFPX1/2LWxmik3TEHkJG3QNMJUtKB8bAMwwK8wQ==}
 
-  '@inglorious/engine@24.12.0':
-    resolution: {integrity: sha512-6LJDazYnhmkTVj2Uww78imwpqXMl1olTHCcn8bymjSUItrN8RlpNbu6fhCBBoPMWew4dh+Iqa994sIGVIqOg0Q==}
+  '@inglorious/engine@24.19.0':
+    resolution: {integrity: sha512-d3ff8xr5nqkR4exmqxvPrAM6dWojVzol0MqVbRkwdg5ebCWxHS2IPjonX70ScjbmTcqQ/7QRnHEBbd5M4HRkcg==}
     engines: {node: '>= 26'}
     peerDependencies:
-      '@inglorious/store': ^12.9.6
+      '@inglorious/store': ^12.11.1
       vitest: ^5.1.2
     peerDependenciesMeta:
       vitest:
@@ -437,20 +437,20 @@ packages:
       eslint-plugin-tailwindcss:
         optional: true
 
-  '@inglorious/renderer-2d@22.3.0':
-    resolution: {integrity: sha512-7nHWfDFHOjNUmjFwnI25fjOx7ysvAjPTzR/G+Q4lreBsf5x87D9dO9X2eXccZfd374vxUnA6gpyKPdfqa18e4w==}
+  '@inglorious/renderer-2d@22.9.1':
+    resolution: {integrity: sha512-0XDOnrmFXQdM1In0W9Q1oHy3fOERIKtUJ8VyyRA67E4Xx6yi9oyhzGCRPt9H3GxLgQJ2aFXmHWZ3Jv58gRJfww==}
     peerDependencies:
-      '@inglorious/engine': ^24.6.0
-      '@inglorious/utils': ^5.7.0
+      '@inglorious/engine': ^24.19.0
+      '@inglorious/utils': ^5.13.0
 
-  '@inglorious/store@12.9.6':
-    resolution: {integrity: sha512-VfD14t9dAe+tqSWCQd7UFR2ydC/1JizUOzE0i5ztq9RGcCwyJFNvZlTbExTAvpdMgGLMWd6oVJFzd3FndgKOBQ==}
+  '@inglorious/store@12.11.1':
+    resolution: {integrity: sha512-Y8+hmhEWziXo1+KhxCrLbQHZeIqG8BnoRgBRIOoRMpDiZ67mVijwxDUfDQBAOq+oNAnlPPt8zjDyOch4PPlIEA==}
     engines: {node: '>= 26'}
     peerDependencies:
-      '@inglorious/utils': ^5.7.0
+      '@inglorious/utils': ^5.13.0
 
-  '@inglorious/utils@5.10.0':
-    resolution: {integrity: sha512-nroxt9fXseWICkl6EzXMZRhwnUmQ9HX2smIBSTx60RZ5EE5tnQXh+gAJc0mxB92ODJkYlrzf5VvLs2QXF8Th3Q==}
+  '@inglorious/utils@5.13.0':
+    resolution: {integrity: sha512-CO2H91PPM8Qn0jsXmeTkHmC1ms81UlvFR/Lv//uZrMqViYawkSLdnXOr9OPgpso5h87/YaKoAqLxoPX0QLqYSQ==}
     engines: {node: '>= 26'}
 
   '@isaacs/nonrecursive-glob-match@1.1.0':
@@ -1555,10 +1555,10 @@ snapshots:
     dependencies:
       '@inglorious/babel-plugin-inglorious-script': 1.4.5
 
-  '@inglorious/engine@24.12.0(@inglorious/store@12.9.6(@inglorious/utils@5.10.0))(vitest@5.1.2(jsdom@31.0.1)(vite@8.4.1(yaml@2.9.1)))':
+  '@inglorious/engine@24.19.0(@inglorious/store@12.11.1(@inglorious/utils@5.13.0))(vitest@5.1.2(jsdom@31.0.1)(vite@8.4.1(yaml@2.9.1)))':
     dependencies:
-      '@inglorious/store': 12.9.6(@inglorious/utils@5.10.0)
-      '@inglorious/utils': 5.10.0
+      '@inglorious/store': 12.11.1(@inglorious/utils@5.13.0)
+      '@inglorious/utils': 5.13.0
     optionalDependencies:
       vitest: 5.1.2(jsdom@31.0.1)(vite@8.4.1(yaml@2.9.1))
 
@@ -1571,17 +1571,17 @@ snapshots:
       eslint-plugin-simple-import-sort: 14.0.0(eslint@10.16.0)
       globals: 17.15.0
 
-  '@inglorious/renderer-2d@22.3.0(@inglorious/engine@24.12.0(@inglorious/store@12.9.6(@inglorious/utils@5.10.0))(vitest@5.1.2(jsdom@31.0.1)(vite@8.4.1(yaml@2.9.1))))(@inglorious/utils@5.10.0)':
+  '@inglorious/renderer-2d@22.9.1(@inglorious/engine@24.19.0(@inglorious/store@12.11.1(@inglorious/utils@5.13.0))(vitest@5.1.2(jsdom@31.0.1)(vite@8.4.1(yaml@2.9.1))))(@inglorious/utils@5.13.0)':
     dependencies:
-      '@inglorious/engine': 24.12.0(@inglorious/store@12.9.6(@inglorious/utils@5.10.0))(vitest@5.1.2(jsdom@31.0.1)(vite@8.4.1(yaml@2.9.1)))
-      '@inglorious/utils': 5.10.0
+      '@inglorious/engine': 24.19.0(@inglorious/store@12.11.1(@inglorious/utils@5.13.0))(vitest@5.1.2(jsdom@31.0.1)(vite@8.4.1(yaml@2.9.1)))
+      '@inglorious/utils': 5.13.0
 
-  '@inglorious/store@12.9.6(@inglorious/utils@5.10.0)':
+  '@inglorious/store@12.11.1(@inglorious/utils@5.13.0)':
     dependencies:
-      '@inglorious/utils': 5.10.0
+      '@inglorious/utils': 5.13.0
       mutative: 2.0.2
 
-  '@inglorious/utils@5.10.0': {}
+  '@inglorious/utils@5.13.0': {}
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
